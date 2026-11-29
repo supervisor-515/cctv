@@ -132,20 +132,23 @@ test('v2: 신병은 위병조장 대상이 아니다', () => {
   runDays(db, '2027-03-01', 14).forEach(s => Object.values(s.gate).forEach(id => assert.match(id, /^g/)));
 });
 
-test('v2 연결부: 저장 형식 보존·통계 전환·검증·배정 이유·편집 키', () => {
+test('v2 연결부: migrate 자동 복귀·과거 v2 표 열람용 보존·통계 격리·편집 키', () => {
   const db = setup();
   const all = runDays(db, '2027-03-01', 10);
-  // 저장/불러오기(migrate → normSched)를 거쳐도 v2 필드가 남는다
+  // 저장/불러오기(migrate → normSched)를 거치면 settings.v2는 자동 해제(v1 복귀)되지만 과거 v2 표 자체는 열람용으로 보존
   const back = E.migrate(JSON.parse(JSON.stringify(db)));
   const a = all[3], b = back.schedules[a.date];
   ['v2', 'gate', 'nextGate', 'messIds', 'nextMessIds', 'outing', 'fixed', 'assign', 'night'].forEach(k => assert.deepStrictEqual(b[k], a[k], k));
-  assert.strictEqual(back.settings.v2.since, '2027-03-01');
-  // 전환 후 buildStats는 v2 통계
-  assert.strictEqual(E.buildStats(null), E.buildStats2(null));
-  assert.ok(E.buildStats(null, '2027-03')['g0'].denom > 0);
+  assert.strictEqual(back.settings.v2, undefined, 'migrate 후 settings.v2가 제거되어야 함');
+  // 과거 v2 표는 buildStats(v1)와 validateSchedule에서 완전히 무시된다
+  E.setDB(back);
+  assert.strictEqual(E.isV2(), false, '복귀 후 isV2()는 false');
+  const st = E.buildStats(null);
+  assert.strictEqual(st['g0'].denom, 0, '보존된 v2 표는 통계 분모에 잡히면 안 됨');
+  assert.strictEqual(st['g0'].hours, 0, '보존된 v2 표는 통계 시간에 잡히면 안 됨');
+  assert.strictEqual(E.latestSchedDate(), null, 'v2 표만 있으면 latestSchedDate는 null');
   all.forEach(s => {
-    assert.ok(Array.isArray(E.validateSchedule(s)));
-    E.SCHED_KEYS.forEach(k => { const x = E.explainAssignment(s, k); assert.ok(x && Array.isArray(x.lines) && x.lines.length, s.date + ' ' + k); });
+    assert.deepStrictEqual(E.validateSchedule(s), [], s.date + ' 보관 v2 표는 검증 경고 없음');
     const h = E.schedHoursByWorker(s);
     Object.entries(s.gate).forEach(([k, id]) => assert.ok(h[id] >= E.v2GateHours(k, s.date)));
     assert.ok(E.personalKeys(s, s.gate.A || s.gate.H).some(k => /^R:gate/.test(k)));
@@ -157,13 +160,6 @@ test('v2 연결부: 저장 형식 보존·통계 전환·검증·배정 이유·
   E.schedKeySet(t, 'mess1', 'g8'); assert.strictEqual(E.schedKeyGet(t, 'mess1'), 'g8');
   E.schedKeySet(t, 'mess0', null); assert.deepStrictEqual(t.messIds, ['g8']);
   E.schedKeySet(t, 'E:20:30', 'g7'); assert.strictEqual(t.fixed['20:30'], 'g7');
-  // 일괄 생성 입력
-  db.prebook.push(E.normPrebook({ kind: 'vacation', wid: 'g3', start: '2027-03-11', end: '2027-03-13' }));
-  db.prebook.push(E.normPrebook({ kind: 'situation', wid: 's2', start: '2027-03-11' }));
-  const inp = E.autoInputFor('2027-03-11');
-  assert.strictEqual(inp.situationId, 's2'); assert.deepStrictEqual(inp.bothEx, ['g3']);
-  const s = E.generateDay2(inp);
-  assert.ok(!E.validateSchedule(s).some(m => /사전등록 충돌/.test(m)));
 });
 
 test('v2: 평일과 주말·휴일 카운트 분리, 야간 번초 2시간', () => {
@@ -368,30 +364,45 @@ test('v2 주간·야간 상황병: 고정 CCTV(13:30·10:30), 면제, 근무일�
   assert.strictEqual(a2[nid].denom, b2[nid].denom); assert.strictEqual(a2[nid].slotNum['10:30'], b2[nid].slotNum['10:30']);
 });
 
-test('전환 전날: 구 방식으로 만들되 17:30·18:30·19:30은 일반 배정(새 체계 상황병 제외), 전환일 상황병은 야간 제외', () => {
-  const ws = []; for (let i = 0; i < 20; i++) ws.push(E.normWorker({ id: 'e' + i, name: 'e' + i, roleReady: true, roleType: i < 7 ? 'situation' : 'duty', canMeal: true, canXmess: true, active: true }, i));
-  const db = { version: 2, workers: ws, schedules: {}, prebook: [], holidays: {}, settings: JSON.parse(JSON.stringify(E.DEFAULT_SETTINGS)) };
+test('v2→v1 자동 복귀: 전날이 보관된 v2 표이면 이어받지 않고 수동 전날 역할 입력으로 v1 생성', () => {
+  const ws = []; for (let i = 0; i < 18; i++) ws.push(E.normWorker({ id: 'r' + i, name: 'r' + i, roleReady: true, roleType: i < 6 ? 'situation' : 'duty', canMeal: true, canXmess: true, active: true }, i));
+  const db = { version: 2, workers: ws, schedules: {}, prebook: [], holidays: {}, settings: Object.assign(JSON.parse(JSON.stringify(E.DEFAULT_SETTINGS)), { v2: { since: '2027-03-04', gateStart: '2027-03-04' } }) };
+  // 과거 v1 표(3/1~3/3) + 보관용 v2 표(3/4) + 구버전 mess/sitday 사전등록
   E.setDB(db);
-  // 구 방식 3일
-  for (let i = 0; i < 3; i++) { const d = E.addDays('2027-03-01', i);
-    db.prebook.push(E.normPrebook({ kind: 'duty', wid: 'e' + (7 + i), start: d }), E.normPrebook({ kind: 'situation', wid: 'e' + i, start: d }));
-    db.schedules[d] = E.generateDay(E.autoInputFor(d)); E.invalidateStats(); }
-  const since = '2027-03-05', eve = '2027-03-04';
-  db.prebook.push(E.normPrebook({ kind: 'duty', wid: 'e10', start: eve }), E.normPrebook({ kind: 'situation', wid: 'e3', start: eve }));
-  E.switchToV2(since);
-  db.prebook = db.prebook.filter(p => !(p.kind === 'duty' && p.start >= since));
-  db.prebook.push(E.normPrebook({ kind: 'sitday', wid: 'e4', start: since }), E.normPrebook({ kind: 'situation', wid: 'e5', start: since }));
-  const s = E.generateTransitionEve(eve);
-  assert.ok(!s.v2 && s.transitionEve);
-  assert.strictEqual(s.dutyId, 'e10'); assert.strictEqual(s.situationId, 'e3');
-  assert.ok(!s.nextDutyId && !s.nextMealId && !s.nextSituationId);
-  ['17:30', '18:30', '19:30'].forEach(sl => { const id = s.fixed[sl]; assert.ok(id, sl); assert.ok(!E.isSituationW(E.W(id)), sl + ' 상황병 아님'); });
-  ['e4', 'e5'].forEach(id => assert.ok(!Object.values(s.night).includes(id), id + ' 전환일 상황병은 오늘 야간 제외'));
+  for (let i = 0; i < 3; i++) {
+    const d = E.addDays('2027-03-01', i);
+    db.schedules[d] = { date: d, workHoliday: false, nextWorkHoliday: false, assign: { '06:30': 'r6' }, night: {}, fixed: {}, dutyId: 'r7', situationId: 'r0', mealId: 'r8', messIds: ['r9', 'r10'], activeIds: ws.map(w => w.id), dayEx: [], nightEx: [], bothEx: [] };
+  }
+  db.schedules['2027-03-04'] = { date: '2027-03-04', v2: true, workHoliday: false, nextWorkHoliday: false, assign: { '06:30': 'r11' }, night: { '1': 'r12' }, fixed: {}, situationId: 'r1', daySitId: 'r2', gate: { A: 'r13', B: 'r14' }, nextGate: {}, messIds: ['r15', 'r16'], nextMessIds: ['r17', 'r11'], activeIds: ws.map(w => w.id), dayEx: [], nightEx: [], bothEx: [] };
+  db.prebook.push({ id: 'p1', kind: 'sitday', wid: 'r2', start: '2027-03-05', end: '2027-03-05', note: '' });
+  db.prebook.push({ id: 'p2', kind: 'mess', wid: 'r8', start: '2027-03-01', end: '2027-03-07', note: '' });
+  db.prebook.push({ id: 'p3', kind: 'duty', wid: 'r10', start: '2027-03-05', end: '2027-03-05', note: '' });
+  db.prebook.push({ id: 'p4', kind: 'situation', wid: 'r3', start: '2027-03-05', end: '2027-03-05', note: '' });
+
+  // migrate: settings.v2 삭제, sitday/mess 사전등록 삭제, 보관용 v2 표 유지
+  const migrated = E.migrate(JSON.parse(JSON.stringify(db)));
+  assert.strictEqual(migrated.settings.v2, undefined);
+  assert.deepStrictEqual(migrated.prebook.map(p => p.kind).sort(), ['duty', 'situation']);
+  assert.strictEqual(migrated.schedules['2027-03-04'].v2, true);
+  E.setDB(migrated);
+
+  // 전날(3/4)이 v2 표이므로 prevV1Sched는 null, latestSchedDate는 마지막 v1 표(3/3)
+  assert.strictEqual(E.prevV1Sched('2027-03-05'), null);
+  assert.strictEqual(E.latestSchedDate(), '2027-03-03');
+  assert.deepStrictEqual(E.prebookConflictsFor(migrated.prebook[0], migrated.schedules['2027-03-04']), []);
+
+  // autoInputFor(3/5)는 전날 v2에서 역할·배식조를 이어받지 않는다 → 전날 역할자 수동 입력 후 정상 생성
+  const inp = E.autoInputFor('2027-03-05');
+  assert.strictEqual(inp.prevDutyId, null);
+  assert.strictEqual(inp.prevSituationId, null);
+  assert.ok(!inp.messIds || inp.messIds.length === 0, '전날 v2의 배식조를 이어받지 않아야 함');
+  inp.prevDutyId = 'r11'; inp.prevSituationId = 'r1';
+  const s = E.generateDay(inp);
+  assert.ok(!s.v2);
+  assert.strictEqual(s.dutyId, 'r10'); assert.strictEqual(s.situationId, 'r3');
+  assert.strictEqual(s.messIds.length, 2);
+  assert.strictEqual(s.nextMessIds.length, 2);
   assert.ok(!E.validateSchedule(s).some(m => /인접|이중 야간|금지|열외인데/.test(m)), E.validateSchedule(s).join(' / '));
-  db.schedules[eve] = s; E.invalidateStats();
-  const t = E.generateDay2(E.autoInputFor(since));
-  assert.deepStrictEqual(E.validateSchedule2(t).hard, []);
-  assert.strictEqual(t.daySitId, 'e4'); assert.strictEqual(t.situationId, 'e5');
 });
 
 test('v2: 위병조장 A(07:00~08:30·14:30~18:30 5.5h)·B(08:30~14:30 6h) — 둘 다 전날 야간자 불가, 평일 당일 야간은 번초가 빌 때만', () => {

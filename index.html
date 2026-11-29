@@ -1015,7 +1015,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.4.13</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.5.0</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1111,8 +1111,8 @@ body.ro .no-ro{display:none!important}
     <div class="sh-h"><b>일정 추가</b><div class="sp"></div><button class="x" data-close aria-label="닫기">✕</button></div>
     <div class="field"><label>종류</label>
       <div class="kinds" id="pbKinds">
-        <button data-k="vacation">휴가</button><button data-k="exday">주간 열외</button><button data-k="exboth">모두 열외</button><button data-k="duty" class="v1only">당직 예약</button>
-        <button data-k="sitday" class="v2only">주간 상황병 예약</button><button data-k="situation"><span class="v1only">상황병 예약</span><span class="v2only">야간 상황병 예약</span></button><button data-k="fueltruck">유조차 (정)</button><button data-k="fuelsub">유조차 (부)</button><button data-k="mess" class="v1only">배식조</button><button data-k="holiday">휴무일</button>
+        <button data-k="vacation">휴가</button><button data-k="exday">주간 열외</button><button data-k="exboth">모두 열외</button><button data-k="duty">당직 예약</button>
+        <button data-k="situation">상황병 예약</button><button data-k="fueltruck">유조차 (정)</button><button data-k="fuelsub">유조차 (부)</button><button data-k="holiday">휴무일</button>
       </div>
       <select id="pbKind" style="display:none">
         <option value="vacation">휴가 (복귀일은 주간만 열외)</option>
@@ -1120,10 +1120,8 @@ body.ro .no-ro{display:none!important}
         <option value="exboth">모두 열외 (분모 제외)</option>
         <option value="duty">당직 예약</option>
         <option value="situation">상황병 예약</option>
-        <option value="sitday">주간 상황병 예약</option>
         <option value="fueltruck">유조차 운전병 (주간 월~일)</option>
         <option value="fuelsub">유조차 대체 (부)</option>
-        <option value="mess">배식조 (주간 월~일)</option>
       </select>
     </div>
     <div id="pbForm">
@@ -1169,19 +1167,6 @@ body.ro .no-ro{display:none!important}
     <div id="whyBody"></div>
   </div>
 
-  <!-- 새 근무 체계 초기 설정 — 전환 직후 상황병 → 신병 → 배식조 가능 → 확인 순서로 -->
-  <div class="sheet-bg" id="v2SetupSheetBg"></div>
-  <div class="sheet" id="v2SetupSheet" role="dialog" aria-label="새 근무 체계 설정">
-    <div class="grab"></div>
-    <div class="sh-h"><b id="v2SetupTitle">새 근무 체계 설정</b><div class="sp"></div><button class="x" data-close aria-label="닫기">✕</button></div>
-    <div id="v2SetupBody"></div>
-    <div class="two" style="margin-top:14px">
-      <button class="btn ghost full" type="button" id="v2SetupPrev">이전</button>
-      <button class="btn full" type="button" id="v2SetupNext">다음</button>
-    </div>
-  </div>
-
-  <!-- 근무자 변경 시트 (근무표 편집) -->
   <div class="sheet-bg" id="edSheetBg"></div>
   <div class="sheet" id="edSheet" role="dialog" aria-label="근무자 변경">
     <div class="grab"></div>
@@ -1236,10 +1221,15 @@ body.ro .no-ro{display:none!important}
                 <td><select id="gMeal" title="당일 밥교대"></select></td>
                 <td><select id="gNextMeal" title="다음날 밥교대 (17:30·순찰)"></select></td>
                 <td class="na"></td></tr>
-              <tr id="gXmessRow"><th class="rh"><span class="rl"><i style="background:var(--patrol)"></i>추가배식</span></th>
+              <tr id="gMessRow0"><th class="rh"><span class="rl"><i style="background:var(--patrol)"></i>배식1</span></th>
                 <td class="na"></td>
-                <td><select id="gXmess" title="당일 추가배식조 (CCTV 전체 열외)"></select></td>
-                <td><select id="gNextXmess" title="다음날 추가배식조 (당일 야간 열외)"></select></td>
+                <td><select id="gMess0" title="당일 배식조 1 (CCTV 전체 열외 · 근무시간 산입)"></select></td>
+                <td><select id="gNextMess0" title="다음날 배식조 1 (당일 야간 열외)"></select></td>
+                <td class="na"></td></tr>
+              <tr id="gMessRow1"><th class="rh"><span class="rl"><i style="background:var(--patrol)"></i>배식2</span></th>
+                <td class="na"></td>
+                <td><select id="gMess1" title="당일 배식조 2 (CCTV 전체 열외 · 근무시간 산입)"></select></td>
+                <td><select id="gNextMess1" title="다음날 배식조 2 (당일 야간 열외)"></select></td>
                 <td class="na"></td></tr>
             </tbody>
           </table>
@@ -1361,19 +1351,19 @@ body.ro .no-ro{display:none!important}
         <select id="cView"><option value="all">전체 보기</option><option value="month">월별 보기</option></select>
       </div>
       <div class="field" id="cMonthField" style="display:none"><label>월 선택</label><select id="cMonth"></select></div>
-      <div class="field v2only"><label>근무표 종류</label><div class="seg" id="cType"><button data-t="wd" class="on">평일</button><button data-t="we">주말·휴일</button><button data-t="">전체</button></div></div>
+      <div class="field"><label>근무표 종류</label><div class="seg" id="cType"><button data-t="wd" class="on">평일</button><button data-t="we">주말·휴일</button><button data-t="">전체</button></div></div>
       <label class="sw sw-pill"><input type="checkbox" id="cNoRecruit"> 신병 제외</label>
       <label class="sw sw-pill"><input type="checkbox" id="cShowArchived"> 보관 인원 표시</label>
     </div>
     <div class="kpi" id="cKpi"></div>
     <div class="segscroll"><div class="seg" id="cTabs">
-      <button data-p="sum">누적</button><button data-p="night" class="on">야간</button><button data-p="ptime" class="v2only">개인정비</button><button data-p="meal"><span class="v1only">밥교대</span><span class="v2only">위병조장</span></button><button data-p="mess" class="v2only">배식조</button><button data-p="patrol">순찰</button><button data-p="slot">시간대</button><button data-p="fair">공정성</button>
+      <button data-p="sum">누적</button><button data-p="night" class="on">야간</button><button data-p="ptime" class="v2only">개인정비</button><button data-p="meal">밥교대</button><button data-p="mess">배식조</button><button data-p="patrol">순찰</button><button data-p="slot">시간대</button><button data-p="fair">공정성</button>
     </div></div>
 
     <div class="cpane" data-p="sum">
-      <div class="pane-h"><span class="muted" style="font-size:var(--fs-sm)">평균 분모: 개인별 카운트 기준일 이후 생성된 근무표 수</span><div class="sp"></div><button class="btn ghost sm no-print" id="cCsv">CSV</button></div>
+      <div class="pane-h"><span class="muted" style="font-size:var(--fs-sm)">평균 분모: 개인별 카운트 기준일 이후 생성된 근무표 수 (평일 / 주말·휴일 분리 집계)</span><div class="sp"></div><button class="btn ghost sm no-print" id="cCsv">CSV</button></div>
       <div class="tbl-wrap stick1"><table id="cTable"></table></div>
-      <p class="hint">배정률 = (해당 그룹/슬롯 배정 횟수) ÷ (해당 그룹 근무표 수). 비활성 및 전체 열외 일자는 분모에서 제외됩니다.</p>
+      <p class="hint">배정률 = (해당 그룹/슬롯 배정 횟수) ÷ (해당 그룹 근무표 수). 야간 번초 2h, 밥교대(월~목 5h·금 4.5h·주말·휴일 2h), 배식조(토 2h·그 외 3h) 시간이 누적·평균시간에 포함됩니다. 비활성 및 전체 열외 일자는 분모에서 제외됩니다.</p>
     </div>
     <div class="cpane on" data-p="night">
       <div class="subchips" id="cNightSub"></div>
@@ -1383,16 +1373,16 @@ body.ro .no-ro{display:none!important}
     <div class="cpane" data-p="meal">
       <div class="subchips" id="cMealSub"></div>
       <div id="cMeal"></div>
-      <div class="pane-h" style="margin-top:12px"><span class="hint v1only" style="margin:0">분모: 밥교대 카운트 기준일 이후 근무표 수 (역할 전환 시에도 유지)</span><span class="hint v2only" style="margin:0">분모: 일반병으로 근무 대상이었던 날 수 (A·B는 평일, 주말·휴일은 따로). A·B도 따로 셉니다.</span><div class="sp"></div><button class="btn ghost sm no-print" id="cMealCsv">CSV</button></div>
+      <div class="pane-h" style="margin-top:12px"><span class="hint" style="margin:0">분모: 카운트 기준일 이후 근무표 수 (신병 전환 시 초기화, 평일/주말 선택과 무관하게 전체 기간 집계). 배정률 낮은 순으로 자동 편성됩니다.</span><div class="sp"></div><button class="btn ghost sm no-print" id="cMealCsv">CSV</button></div>
     </div>
     <div class="cpane" data-p="ptime">
       <div id="cPtime"></div>
-      <div class="pane-h" style="margin-top:12px"><span class="hint" style="margin:0">개인정비시간(폰 사용 시간) CCTV 합계 ÷ 대상 평일 수. 월~목 17:30·18:30·19:30 각 1h, 20:30 0.5h / 금 15:30 0.5h, 16:30 1h, 17:30 1.5h, 18:30·19:30 각 1h, 20:30 0.5h, 추가순찰 0.5h. 평일 위병조장A 날은 월~목 1h·금 1.5h, 배식조 날은 1h로 셉니다(개인정비시간 침해). 위병조장B·외출일은 대상일에서 제외합니다. 상황병은 순번 대상이 아니어서 표에서 뺐습니다.</span><div class="sp"></div><button class="btn ghost sm no-print" id="cPtimeCsv">CSV</button></div>
+      <div class="pane-h" style="margin-top:12px"><span class="hint" style="margin:0">개인정비시간 집계</span><div class="sp"></div><button class="btn ghost sm no-print" id="cPtimeCsv">CSV</button></div>
     </div>
     <div class="cpane" data-p="mess">
       <div class="subchips" id="cMessSub"></div>
       <div id="cMess"></div>
-      <div class="pane-h" style="margin-top:12px"><span class="hint" style="margin:0">배식조(매일 2명): 평일 / 토요일 / 일요일·휴일을 따로 셉니다. 분모: [배식조 가능] 인원이 후보였던 날 수.</span><div class="sp"></div><button class="btn ghost sm no-print" id="cMessCsv">CSV</button></div>
+      <div class="pane-h" style="margin-top:12px"><span class="hint" style="margin:0">배식조(매일 2명): 평일 / 토요일 / 일요일·휴일을 따로 셉니다(과거 추가배식조 기록은 평일에 합산). 분모: [배식조 가능] 인원이 후보였던 날 수.</span><div class="sp"></div><button class="btn ghost sm no-print" id="cMessCsv">CSV</button></div>
     </div>
     <div class="cpane" data-p="patrol">
       <div class="subchips" id="cPatrolSub"></div>
@@ -1406,8 +1396,7 @@ body.ro .no-ro{display:none!important}
       <div class="pane-h" style="margin-top:12px"><span class="hint" style="margin:0">‘전체’ 기준 분모: 총 근무표 수, 그룹 선택 기준 분모: 해당 그룹 근무표 수</span><div class="sp"></div><button class="btn ghost sm no-print" id="cSlotCsv">CSV</button></div>
     </div>
     <div class="cpane" data-p="fair">
-      <p class="hint v2only" style="margin:0 0 10px">전환일 이후 고른 종류(평일 / 주말·휴일) 근무표만 집계합니다(신병·근무일 부족 인원 제외). 평균 근무시간에는 위병조장(월~목 A 5.5h·B 6h, 금 A 4.5h·B 5.5h, 주말·휴일 2h)과 배식조(토 2h, 그 외 3h)가 포함돼 일반병이 상황병보다 높게 나옵니다. 위병조장·배식조 횟수는 평일/주말 선택과 상관없이 전체 기간으로 셉니다. 위병조장은 일반병만, 배식조는 [배식조 가능] 인원만 비교합니다.</p>
-      <p class="hint v1only" style="margin:0 0 10px">조회 기간 근무표 대상 일반 근무자 기준입니다. (신병·말년·운항병 제외, 전환 인원은 전환일 이후 기록 기준) 야간·밥교대·순찰 지표는 개인별 근무표 수 기준 배정률(%)이며, 산포도가 밀집되고 변동계수(CV)·지니계수가 낮을수록 공정한 배분입니다.</p>
+      <p class="hint" style="margin:0 0 10px">선택한 근무표 종류(평일 / 주말·휴일) 기준 일반 근무자 집계입니다(신병·말년·운항병 제외, 전환 인원은 전환일 이후 기준). 평균 근무시간에는 야간(2h)·밥교대(월~목 5h·금 4.5h·주말·휴일 2h)·배식조(토 2h·그 외 3h)가 포함되며, 밥교대·배식조 배정률은 평일/주말 선택과 무관하게 전체 기간으로 집계합니다.</p>
       <div id="cFair"></div>
     </div>
   </section>
@@ -1418,9 +1407,8 @@ body.ro .no-ro{display:none!important}
     <div class="segscroll"><div class="seg" id="pFilter"></div></div>
     <div class="plist" id="pTable"></div>
     <details class="arch" id="pArchWrap"><summary><span id="pArchLabel">보관 인원</span><span>▸</span></summary><div class="plist" id="pArch"></div></details>
-    <p class="smallnote v2only" style="margin-top:14px">구분은 <b>일반병 · 상황병 · 운항병 · 신병</b> 네 가지입니다. <b>일반병</b>만 위병조장 대상이며 상황병·운항병·신병은 빠집니다. 운항병은 1명입니다. 배식조는 [배식조 가능]을 켠 인원 중 매일 2명을 뽑습니다.</p>
-    <p class="smallnote v1only" style="margin-top:14px">신병에서 당직/상황병 전환 시 일반 근무 카운트는 초기화되고 밥교대 카운트는 유지됩니다.
-      <b>운항병</b>(활성 1명)은 평일 주간 고정 슬롯 및 금/토 야간 1회 배정됩니다. <b>말년</b>은 신병과 동일한 배정 규칙이 적용되며 카운트 초기화는 수행하지 않습니다.</p>
+    <p class="smallnote" style="margin-top:14px">신병에서 당직/상황병 전환 시 근무 및 밥교대 카운트가 초기화됩니다(06:30·배식조 순번 유지).
+      <b>운항병</b>(활성 1명, 일반병 쪽)은 평일 주간 고정 슬롯 및 금/토 야간 1회·주말/휴일 일반 배정·주말/휴일 배식조 대상입니다. <b>말년</b>은 신병과 동일한 배정 규칙이 적용되며 카운트 초기화는 수행하지 않습니다. 배식조는 [배식조 가능] 인원 중 매일 2명 자동 편성됩니다.</p>
     <div class="panel no-ro" style="margin-top:14px">
       <h2>당직사관 · 당직사령 명단</h2>
       <p class="desc">일자별 당직사관·당직사령 기록용 명단입니다. CCTV 근무 자동 배정 로직에는 반영되지 않습니다.</p>
@@ -1446,8 +1434,7 @@ body.ro .no-ro{display:none!important}
       <div class="field"><label>구분</label>
         <select id="pRole"><option value="recruit">신병(역할 불가)</option><option value="duty">당직 가능</option><option value="situation">상황병 가능</option><option value="navigator">운항병</option><option value="veteran">말년</option></select>
       </div>
-      <div class="field v1only"><label class="sw"><input type="checkbox" id="pMeal" checked> 밥교대 투입 가능</label></div>
-      <div class="field v1only"><label>기존 누적시간(h)</label><input type="number" id="pBase" value="0" step="0.5"></div>
+      <div class="field"><label class="sw"><input type="checkbox" id="pMeal" checked> 밥교대 투입 가능</label></div>
       <button class="btn full" id="pAdd">근무자 추가</button>
     </div>
     <div id="pEditForm"></div>
@@ -1460,20 +1447,8 @@ body.ro .no-ro{display:none!important}
       <div class="wgrid">
         <div class="field"><label>순찰 가산시간 (07:30·17:00)</label><input type="number" id="sPatrol" step="0.1"></div>
       </div>
-      <div class="v2only" style="margin-top:12px">
-        <label style="font-weight:700;font-size:var(--fs-md)">위병조장 텀 (일)</label>
-        <p class="smallnote" style="margin:4px 0 8px">이 일수 안에 선 사람은 다른 후보가 있으면 뺍니다(후보 없을 때만 완화). ‘전체’는 A·B·주말을 통틀어 따집니다.</p>
-        <div class="wgrid">
-          <div class="field"><label>A끼리</label><input type="number" id="sGapA" min="0" step="1"></div>
-          <div class="field"><label>B끼리</label><input type="number" id="sGapB" min="0" step="1"></div>
-          <div class="field"><label>주말·휴일끼리</label><input type="number" id="sGapH" min="0" step="1"></div>
-          <div class="field"><label>전체</label><input type="number" id="sGapAny" min="0" step="1"></div>
-        </div>
-      </div>
-      <div class="v1only">
       <div class="row" style="margin-top:12px">
         <label class="sw"><input type="checkbox" id="s1430"> 휴무일에도 14:30 당일 상황병 고정</label>
-      </div>
       </div>
       <div>
       <div class="divider"></div>
@@ -1481,8 +1456,7 @@ body.ro .no-ro{display:none!important}
       <p class="smallnote" style="margin:4px 0 8px">운항병 주간 고정 슬롯을 설정합니다 (월~목 및 금요일 분리). 인접 슬롯 중복 선택 시 연속근무 경고가 발생합니다.</p>
       <div class="field"><label>월~목 고정 슬롯</label><div id="navWeekdaySlots" class="slotchks"></div></div>
       <div class="field" style="margin-top:8px"><label>금요일 고정 슬롯</label><div id="navFridaySlots" class="slotchks"></div></div>
-      <p class="desc v1only" style="margin-top:12px">인접 슬롯 연속근무 및 전날 야간 근무자의 익일 아침 근무는 절대 금지됩니다(하드 제약). 운항병 야간(금·토 1회)은 균등 자동 배정됩니다.</p>
-      <p class="desc v2only" style="margin-top:12px">운항병은 [근무자 관리]에서 일반병 1명을 지정합니다. 평일 주간은 이 고정칸만, 야간은 금·토 중 주 1회, 위병조장 제외, 배식조는 주말·휴일만 섭니다.</p>
+      <p class="desc" style="margin-top:12px">인접 슬롯 연속근무 및 전날 야간 근무자의 익일 아침 근무는 절대 금지됩니다(하드 제약). 운항병 야간(금·토 1회)은 균등 자동 배정되며, 주말·휴일은 일반병과 동일하게 배정됩니다.</p>
       </div>
       <details class="adv">
         <summary>공정성 점수 가중치 (낮을수록 우선 배정)</summary>
@@ -1494,19 +1468,6 @@ body.ro .no-ro{display:none!important}
         <button class="btn ghost" id="sReset">가중치 기본값</button>
       </div>
       <div id="sStatus" style="margin-top:10px"></div>
-    </div>
-    <div class="panel no-ro" id="v2Panel">
-      <h2 style="color:var(--err)">새 근무 체계</h2>
-      <div class="v1only">
-        <p class="desc">당직하사·고정 CCTV·운항병·밥교대·주 단위 배식조가 사라집니다. 대신 상황병 3일 면제·위병조장 A·B(휴일 1명)·배식조 매일 2명·저녁 일반 배정·개인정비시간 순번으로 바뀝니다.
-          전환일부터 만드는 근무표에만 적용하며 <b>카운트는 전환일부터 새로 셉니다</b>(이전 표는 보관). 말년은 일반병으로 바뀌고 운항병 지정은 풀립니다.
-          전환 직전 데이터를 백업 파일로 저장합니다. 되돌리려면 [백업 · 내보내기]에서 그 파일을 불러오면 됩니다.</p>
-        <div class="row"><div class="field"><label>전환일 (이 날짜 근무표부터 새 방식)</label><input type="date" id="v2Date"></div></div>
-        <button class="btn solid-danger" id="v2Switch" type="button" style="margin-top:10px">새 근무 체계로 환경 전환</button>
-      </div>
-      <div class="v2only"><div class="ok" id="v2On"></div>
-        <button class="btn ghost" id="v2SetupBtn" type="button" style="margin-top:10px">상황병 · 운항병 · 신병 · 배식조 설정 (단계별)</button></div>
-      <div id="v2Status" style="margin-top:10px"></div>
     </div>
   </section>
 
@@ -1598,29 +1559,21 @@ body.ro .no-ro{display:none!important}
   <section class="view" id="help">
     <div class="subhdr"><button class="back" data-back>‹ 더보기</button><h2>시간 구조 · 배정 규칙</h2></div>
     <div class="panel">
-      <p class="smallnote v2only" style="font-size:var(--fs-sm)">
-        1일 기준: 당일 06:30~익일 05:30 (1시간 단위 24개 슬롯). 주간 06:30~16:30 (11칸), 저녁 17:30~21:30 (5칸), 야간 4개 번초(1번초 22:30+02:30, 2번초 23:30+03:30, 3번초 00:30+04:30, 4번초 01:30+05:30).<br>
-        <b>상황병</b>(예약·직접 지정, 위병조장 불가): 평일은 <b>주간 상황병</b>과 <b>야간(당직) 상황병</b>으로 나뉩니다. 주간 상황병은 월~목 14:30·금 13:30 고정 CCTV, 그 외 주간·저녁 칸은 빠지고 21:30·야간은 들어갈 수 있으며 전날 야간이 면제됩니다(근무일로 세고 그날 CCTV도 카운트). 야간 상황병은 10:30 고정 CCTV, 전날 야간·당일·다음날 면제(당일·다음날 근무일 제외, 고정 CCTV 카운트 안 함). 같은 사람이 둘 다 맡으면 10:30과 주간 고정칸, 야간 상황병 규칙을 따릅니다. 주말·휴일은 상황병 1명이 종일, 고정 CCTV 없이 야간 상황병과 같은 규칙. 배식조는 근무 전날만 가능(주간 상황병은 당일만 불가), 전날 야간자는 배식조 불가.<br>
-        <b>위병조장</b>: 평일(월~금) A·B 2명, 주말·휴일 1명(일반병만). 월~목 A 07:00~08:30·14:30~18:30, B 08:30~14:30 / 금 A 07:00~08:30·14:00~17:00, B 08:30~14:00. A·B·주말·휴일을 각각 따로 세서 배정률 낮은 순 → 오래 안 선 순으로 뽑습니다. 전날 야간자는 모두 제외(외출자는 A 제외). 당일 주간·저녁 CCTV는 안 서고, 당일 야간은 평일 A·B는 연속 야간까지 써도 번초가 빌 때만, 주말·휴일 위병조장은 연속 야간을 피할 때도 투입합니다. 위병조장 시간(월~목 A 5.5h·B 6h, 금 A 4.5h·B 5.5h, 주말·휴일 2h)은 평균 근무시간에 포함하고, A 날은 개인정비시간 침해(월~목 1h, 금 1.5h)로 셉니다.<br>
-        <b>배식조</b>: [배식조 가능] 인원 중 매일 2명. 평일 / 토 / 일·휴일을 따로 셉니다. 당일 CCTV 전체 열외·전날 야간 제외·이틀 연속 금지·위병조장 중복 금지. 근무시간(토 2h, 그 외 3h)은 평균 근무시간에 들어갑니다.<br>
-        <b>개인정비시간 칸</b>(월~목 17:30·18:30·19:30, 금 16:30~19:30): 대상일당 개인정비 CCTV 시간이 적은 사람부터 덜 선 칸에 넣습니다. <b>상황병은 이 칸들과 금요일 추가순찰에서 빠집니다</b>(30분만 겹치는 20:30·금 15:30은 일반 배정). 20:30(0.5h), 금 15:30(0.5h)·추가순찰(0.5h), 금 17:30(1.5h)도 시간에 들어갑니다. 평일 위병조장A·배식조 날은 1시간 침해로 셉니다. 주말·휴일 제외.<br>
-        <b>외출</b>(평일): 월~목 17:30~20:30, 금 15:30~20:30 배정 제외, 위병조장A 제외.<br>
-        <b>평일·주말 분리 집계</b>: 평일 표는 평일 기록만, 주말·휴일 표는 주말·휴일 기록만 비교합니다(평균 근무시간·시간대·야간·06:30 순번·순찰 모두). 야간 번초 1개는 2시간으로 계산합니다.<br>
-        <b>나머지 칸</b>: 하루 1칸씩 먼저 돌리고 남으면 신병 우선. 06:30은 배정률 순번제. 인접 칸 연속근무·전날 야간자의 아침(06:30~08:30)·하루 두 번초는 절대 금지. 저녁 칸은 한 사람 하루 1칸 원칙(불가피할 때만 2칸).<br>
-        <b>운항병</b>(일반병 1명, [근무자 관리]에서 지정): 평일 주간은 고정칸만([기본 설정]의 운항병 고정 시간), 야간은 금·토 중 주 1회, 위병조장 제외, 배식조는 주말·휴일만. 개인정비 칸·저녁·주말·휴일 주간은 다른 사람과 같이 섭니다.<br>
-        <b>유조차 운전병</b> 규칙은 그대로입니다. <b>안식교</b>([근무자 관리]에서 켬): 매주 토요일 07:30~14:30 CCTV 열외, 토요일 위병조장·배식조 제외.
-      </p>
-      <p class="smallnote v1only" style="font-size:var(--fs-sm)">
-        1일 기준: 당일 06:30~익일 05:30 (1시간 단위 24개 슬롯). 주간 06:30~16:30 (11슬롯), 야간 4개 번초 (4시간 간격 2개 슬롯 분할 배정, 1번초는 1개 슬롯).<br>
-        야간 번초: 1번초 22:30+02:30, 2번초 23:30+03:30, 3번초 00:30+04:30, 4번초 01:30+05:30.<br>
-        고정 슬롯: 17:30(익일 밥교대 및 순찰), 18:30(익일 상황병), 19:30(익일 당직), 20:30(전일 상황병), 21:30(전일 당직), 14:30(평일 당일 상황병).<br>
-        06:30 순번제: 신병 여부와 무관하게 06:30 누적 배정률 최저 순으로 순환 배정합니다. (동률 시 최장 미배정자 우선) 절대 횟수가 아닌 배정률 기준으로 판정하므로 전입·복귀·역할전환자에게 편중되지 않습니다. 당일 신병 배정 수가 상이할 경우 누적 평균시간이 많은 신병에게 적은 슬롯을 배정합니다.<br>
-        운항병 (활성 1명): 월~목 09:30·13:30, 금 09:30·14:30 고정 배정. 금·토 야간 매주 1회 균등 배정. 금요일 당일상황 고정은 13:30으로 조정됩니다.
+      <p class="smallnote" style="font-size:var(--fs-sm)">
+        1일 기준: 당일 06:30~익일 05:30 (1시간 단위 24개 슬롯). 주간 06:30~16:30 (11슬롯), 저녁 고정 17:30~21:30 (5슬롯), 야간 4개 번초.<br>
+        야간 번초(각 2시간): 1번초 22:30+02:30, 2번초 23:30+03:30, 3번초 00:30+04:30, 4번초 01:30+05:30.<br>
+        고정 슬롯: 17:30(익일 밥교대 및 순찰 1.5h), 18:30(익일 상황병), 19:30(익일 당직), 20:30(전일 상황병), 21:30(전일 당직), 14:30(평일 당일 상황병 · 금 13:30).<br>
+        <b>밥교대</b>: 7일 텀 유지, 배정률 낮은 순 자동 편성(신병 전환 시 초기화). 근무시간: 월~목 5h, 금 4.5h, 주말·휴일 2h.<br>
+        <b>배식조(매일 2명)</b>: [배식조 가능] 인원 중 평일 / 토요일 / 일·휴일 3구분 배정률 낮은 순 자동 편성(과거 추가배식조 기록 평일 합산). 당일 CCTV·순찰·밥교대 열외, 전날 야간 제외, 이틀 연속 방지. 근무시간(토 2h, 그 외 3h) 및 분모 산입.<br>
+        <b>평일·주말 분리 집계</b>: 평일 근무표는 평일 기록끼리, 주말·휴일 근무표는 주말·휴일 기록끼리 비교합니다(평균 근무시간·시간대·야간·06:30 순번·순찰). 밥교대·배식조는 전체 기간으로 집계합니다.<br>
+        <b>06:30 순번제</b>: 신병 여부와 무관하게 06:30 누적 배정률 최저 순(동률 시 최장 미배정자 우선)으로 순환 배정합니다.<br>
+        <b>운항병</b>(활성 1명, 일반병 쪽): 월~목·금 고정 주간 슬롯 및 금·토 야간 주 1회 균등 배정, 주말·휴일은 일반 배정 및 배식조 대상, 밥교대 제외.<br>
+        <b>유조차 운전병</b>: 평일(월~목) 종일 열외, 금 야간 1번초, 주말·휴일 12:30 이후 1슬롯 배정(해당 주 7일 분모 제외). <b>안식교</b>: 매주 토요일 07:30~14:30 CCTV 열외, 토요일 밥교대·배식조 제외.
       </p>
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.4.13"></script>
+<script src="engine.js?v=9.5.0"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -1641,16 +1594,15 @@ function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); localStora
    ============================================================ */
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
-/* 새 근무 체계(v2) — 전환 후에는 화면 전체가 새 규칙(상황병·위병조장·배식조·개인정비)으로 바뀐다 */
 const V2=()=>isV2();
-/* 통계에 들어가는 근무표 날짜 — 전환 후에는 전환일 이후 v2 표만 */
-function statDates(type){ const c=v2cfg(); return Object.keys(DB.schedules).filter(d=> !c.since || (d>=c.since && DB.schedules[d].v2 && (!type || v2DayType(d, DB.schedules[d].workHoliday)===type))); }
-/* 카운트 화면의 평일 / 주말·휴일 / 전체 (새 체계는 두 쪽을 따로 센다) */
+/* 통계에 들어가는 근무표 날짜 — 열람용 과거(v2) 표는 제외하고 평일('wd') / 주말·휴일('we') 분리 */
+function statDates(type){ return Object.keys(DB.schedules).filter(d=> !DB.schedules[d].v2 && (!type || dayType(d, DB.schedules[d].workHoliday)===type)); }
+/* 카운트 화면의 평일 / 주말·휴일 / 전체 */
 let cType='wd';
-const cTypeNow=()=> V2() ? cType : '';
+const cTypeNow=()=> cType;
 const EX_BANDS2=[EX_BANDS[0],EX_BANDS[1],EX_BANDS[2],{id:'evening',label:'저녁',range:'17:30~21:30',units:EVENING.slice()},EX_BANDS[3]];
-function exBands(){ return V2()?EX_BANDS2:EX_BANDS; }
-function exUnits(){ return V2()?EX_UNITS.concat(EVENING):EX_UNITS; }
+function exBands(){ return EX_BANDS; }
+function exUnits(){ return EX_UNITS; }
 const GATE_KR={A:'위병조장A',B:'위병조장B',C:'위병조장C',H:'위병조장'};
 /* 위병조장 {A,B}|{H} → [[종류, 이름표, id]] (A·B·H 순 — C는 예전 표에만 남아 있을 수 있음) */
 function gateList(g){ return ['A','B','C','H'].filter(k=> g && k in g).map(k=>[k, GATE_KR[k], g[k]||null]); }
@@ -1947,7 +1899,7 @@ function restoreSnap(snap){
   toast('되돌렸습니다 · '+snap.label);
 }
 function offerUndo(snap, msg){ toast(msg, {action:'실행 취소', onAction:()=>restoreSnap(snap)}); }
-['pbSheet','pSheet','pickSheet','evSheet','edSheet','whySheet','ofSheet','leaveSheet','v2SetupSheet'].forEach(id=>{
+['pbSheet','pSheet','pickSheet','evSheet','edSheet','whySheet','ofSheet','leaveSheet'].forEach(id=>{
   $('#'+id+'Bg').addEventListener('click',()=>closeSheet(id));
   $('#'+id+' [data-close]').addEventListener('click',()=>closeSheet(id));
 });
@@ -1985,11 +1937,9 @@ function mealList(){ return DB.workers.filter(w=>w.active&&w.canMeal); }
 
 /* ---------- 근무자 구분(5종) 헬퍼 ---------- */
 const ROLE_OPTS=[['recruit','신병'],['duty','당직'],['situation','상황병'],['navigator','운항병'],['veteran','말년']];
-/* 새 체계 구분: 일반병 / 상황병 / 운항병 / 신병 */
-const ROLE_OPTS2=[['duty','일반병'],['situation','상황병'],['navigator','운항병'],['recruit','신병']];
-function roleOpts(){ return V2() ? ROLE_OPTS2 : ROLE_OPTS; }
-function roleValue(w){ if(V2()) return isRecruit(w)?'recruit' : (isNavigator(w) && w.roleType!=='situation')?'navigator' : w.roleType; return isNavigator(w)?'navigator' : isVeteran(w)?'veteran' : isRecruit(w)?'recruit' : w.roleType; }
-function roleLabel(w){ const v=roleValue(w); return (roleOpts().find(([x])=>x===v)||[,'상황병'])[1]; }
+function roleOpts(){ return ROLE_OPTS; }
+function roleValue(w){ return isNavigator(w)?'navigator' : isVeteran(w)?'veteran' : isRecruit(w)?'recruit' : w.roleType; }
+function roleLabel(w){ const v=roleValue(w); return (ROLE_OPTS.find(([x])=>x===v)||[,'상황병'])[1]; }
 /* 근무표 셀에 붙일 구분 태그(운항병·말년·신병만 표시, 그 외/삭제됨은 없음).
    전역 el로 직접 만든다 — tagEl은 renderSchedTimeline 지역 함수라 여기선 안 보임. */
 function roleTag(id){ const w=W(id); if(!w) return null;
@@ -1997,26 +1947,10 @@ function roleTag(id){ const w=W(id); if(!w) return null;
   return t ? el('span','tag kind', t) : null; }
 /* 구분 값을 근무자에 적용. 운항병 지정 시 활성 1명 제한, 신병→역할 전환 시 카운트 초기화(말년은 초기화 안 함). 성공 true. */
 function applyRole(w, v, quiet){
-  if(V2()){   // 일반병(위병조장 대상) / 상황병 / 운항병(일반병 1명) — 신병에서 전환할 때 카운트 초기화(기존 방식과 같음)
-    const wasRecruit = isRecruit(w);
-    if(v==='navigator'){   // 운항병은 1명 — 다른 사람이 운항병이면 옮긴다
-      const other=DB.workers.find(x=>x.id!==w.id && x.isNavigator && x.active);
-      if(other && !quiet && !confirm('운항병은 1명만 지정할 수 있습니다. '+other.name+'을(를) 일반병으로 바꾸고 '+w.name+'을(를) 운항병으로 지정할까요?')) return false;
-      if(other) other.isNavigator=false;
-    }
-    w.isNavigator = v==='navigator';
-    w.isVeteran=false;
-    if(v==='recruit') w.roleReady=false; else { w.roleReady=true; w.roleType = v==='situation'?'situation':'duty'; }
-    if(wasRecruit && v!=='recruit' && DB.workers.includes(w)){   // 새로 추가하는 근무자는 기록이 없으므로 제외
-      w.countResetAt=todayStr();
-      if(!quiet) alert(w.name+' 역할 전환: 오늘부로 신병 근무 카운트를 초기화합니다. (06:30·배식조·개인정비 순번 기록은 유지)');
-    }
-    return true;
-  }
   if(v==='navigator'){
     const other=DB.workers.find(x=>x.id!==w.id && x.isNavigator && x.active);
     if(other){ alert('운항병은 1명만 지정 가능합니다. 현재 운항병: '+other.name+'\n기존 운항병의 구분을 먼저 변경하십시오.'); return false; }
-    w.roleReady=true; w.roleType='situation'; w.isNavigator=true; w.isVeteran=false;
+    w.roleReady=true; w.roleType='duty'; w.isNavigator=true; w.isVeteran=false;
   }else if(v==='veteran'){
     w.roleReady=false; w.isNavigator=false; w.isVeteran=true;   // 신병 취급 + 카운트 초기화 없음
   }else if(v==='recruit'){
@@ -2024,9 +1958,9 @@ function applyRole(w, v, quiet){
   }else{ // duty / situation
     const wasRealRecruit = isRecruit(w) && !w.isVeteran;         // 실제 신병에서 전환할 때만 초기화
     w.roleReady=true; w.roleType=v; w.isNavigator=false; w.isVeteran=false;
-    if(wasRealRecruit){
+    if(wasRealRecruit && DB.workers.includes(w)){
       w.countResetAt=todayStr();
-      alert(w.name+' 역할 전환: 당일부로 신병 근무 카운트를 초기화합니다. (밥교대 카운트 유지)');
+      if(!quiet) alert(w.name+' 역할 전환: 당일부로 신병 근무 및 밥교대 카운트를 초기화합니다. (06:30·배식조 순번 유지)');
     }
   }
   return true;
@@ -2068,17 +2002,22 @@ function refreshGenSafe(){
 }
 /* 전환 전날(새 체계 전환 후 그 전날 날짜): 구 방식 생성 화면 — 다음날 당직·상황병·밥교대·추가배식조 칸은 잠그고,
    17:30·18:30·19:30은 새 체계처럼 자동 배정(generateTransitionEve) */
-function genEve(){ return V2() && !!$('#gDate').value && $('#gDate').value===addDays(v2cfg().since,-1); }
+function genEve(){ return false; }
+function fillMessSel(sel, list, val){
+  const ml=list.slice();
+  if(val && val!=='__none__' && !ml.some(w=>w.id===val) && W(val)) ml.push(W(val));
+  fillSelect(sel, ml, {blank:'⚙ 자동', selected:(val && val!=='__none__') ? val : null});
+  const noneOpt=el('option'); noneOpt.value='__none__'; noneOpt.textContent='— 없음 —';
+  sel.insertBefore(noneOpt, sel.children[1]||null);
+  sel.value = val || '';
+}
 function refreshGenSelectors(){
-  const eve=genEve(); document.body.classList.toggle('geneve', eve);
-  if(V2() && !eve) return refreshGenSelectors2();
-  // 전환 후 구분이 바뀌었으므로 전환 전날은 활성 인원 전체에서 고른다
-  const DL=()=> eve ? activeWorkers() : dutyList(), SL=()=> eve ? activeWorkers() : sitList();
+  const DL=()=>dutyList(), SL=()=>sitList();
   GEN.dirty=false; { const n=$('#gStale'); if(n) n.style.display='none'; }
   const ds=$('#gDate').value||todayStr();
   $('#gDate').value=ds;
-  const prev=DB.schedules[addDays(ds,-1)];
-  const existing=DB.schedules[ds];
+  const prev=prevV1Sched(ds);
+  const rawEx=DB.schedules[ds], existing = rawEx && !rawEx.v2 ? rawEx : null;
   // 사전등록(달력·일정 탭) 반영 — 새로 만드는 날짜에만, 기존 표가 있으면 표의 값 우선
   const pb=prebookOn(ds), pbNext=prebookOn(addDays(ds,1)), pbNext2=prebookOn(addDays(ds,2));
   const pbPick=(arr,kind)=>{ const e=arr.find(p=>p.kind===kind); return e?e.wid:null; };
@@ -2086,7 +2025,7 @@ function refreshGenSelectors(){
   fillSelect($('#gSit'),  SL(),  {selected: existing?existing.situationId:(pbPick(pb,'situation')||(prev?prev.nextSituationId:null))});
   fillSelect($('#gNextDuty'), DL(), {selected: existing?existing.nextDutyId:pbPick(pbNext,'duty')});
   fillSelect($('#gNextSit'),  SL(),  {selected: existing?existing.nextSituationId:pbPick(pbNext,'situation')});
-  // 이틀 뒤 당직/상황병: 고정 슬롯은 없고, 다음날 밥교대 후보에서 빼기 위한 정보
+  // 이틀 뒤 당직/상황병: 고정 슬롯은 없고, 다음날 밥교대·배식조 후보에서 빼기 위한 정보
   fillSelect($('#gNext2Duty'), DL(), {selected: existing?existing.next2DutyId:pbPick(pbNext2,'duty')});
   fillSelect($('#gNext2Sit'),  SL(),  {selected: existing?existing.next2SituationId:pbPick(pbNext2,'situation')});
   fillSelect($('#gNextMeal'), mealList(), {blank:'⚙ 자동 배정', selected: existing?existing.nextMealId:null});
@@ -2096,19 +2035,15 @@ function refreshGenSelectors(){
     nm.value = existing ? (existing.nextMealAuto ? '' : (existing.nextMealId || '__none__')) : '';  // 신규일=자동
   }
   fillSelect($('#gMeal'), mealList(), {blank:'— 자동 배정 —', selected: existing?existing.mealId:(prev?prev.nextMealId:null)});
-  // 추가배식조 — 당일은 전날 표의 '다음날 추가배식조'(없으면 없음), 다음날은 자동(평일만)
-  { // 토글한 사람을 앞에, 직접 지정용으로 나머지 활성 근무자도 뒤에 둔다
-    const xl=activeWorkers().filter(w=>w.canXmess).concat(activeWorkers().filter(w=>!w.canXmess));
-    const cur=existing?existing.xmessId:(prev?prev.nextXmessId:null);
-    if(cur && !xl.some(w=>w.id===cur) && W(cur)) xl.push(W(cur));
-    fillSelect($('#gXmess'), xl, {blank:'— 없음 —', selected:cur||null});
-    $('#gXmess').options[0].value='__none__'; if(!cur) $('#gXmess').value='__none__';
-    const nl=xl.slice(), nx=existing?existing.nextXmessId:null;
-    if(nx && !nl.some(w=>w.id===nx) && W(nx)) nl.push(W(nx));
-    fillSelect($('#gNextXmess'), nl, {blank:'⚙ 자동 (평일만)', selected:nx||null});
-    const noneOpt=el('option'); noneOpt.value='__none__'; noneOpt.textContent='— 없음 —';
-    $('#gNextXmess').insertBefore(noneOpt, $('#gNextXmess').children[1]||null);
-    $('#gNextXmess').value = existing ? (existing.nextXmessAuto ? '' : (existing.nextXmessId||'__none__')) : '';
+  // 배식조 매일 2명 — 당일은 전날 표의 '다음날 배식조'(없으면 자동), 다음날은 자동
+  {
+    const ml=activeWorkers().filter(w=>w.canXmess).concat(activeWorkers().filter(w=>!w.canXmess));
+    const cur = existing ? schedMessIds(existing) : (prev ? schedNextMessIds(prev) : []);
+    const nx  = existing ? schedNextMessIds(existing) : [];
+    fillMessSel($('#gMess0'), ml, cur[0] || (existing && existing.dailyMess ? '__none__' : ''));
+    fillMessSel($('#gMess1'), ml, cur[1] || (existing && existing.dailyMess ? '__none__' : ''));
+    fillMessSel($('#gNextMess0'), ml, existing ? (existing.nextMessAuto ? '' : (nx[0]||'__none__')) : '');
+    fillMessSel($('#gNextMess1'), ml, existing ? (existing.nextMessAuto ? '' : (nx[1]||'__none__')) : '');
   }
   // 직장 휴무일 체크를 먼저 정한다 — 유조차 운전병의 열외(휴일이면 오후 1칸)가 이 값을 따른다
   $('#gHoliday').checked = existing?existing.workHoliday: (prev&&prev.nextWorkHoliday) || dayGroup(ds,false)==='weekend' || isHolidayDate(ds);
@@ -2118,13 +2053,11 @@ function refreshGenSelectors(){
     bothEx: pb.filter(p=> p.kind==='exboth' || (p.kind==='vacation' && ds<p.end)).map(p=>p.wid)
   }, ds);
   // 유조차 운전병(정): 분모는 그 주 7일 내내 제외, 열외는 요일별 실제 규칙대로
-  //   평일(월~목) 종일 · 금 야간 번초 외 전부 · 토/일·휴일 12:30~16:30 외 전부 (열려 있는 칸 안에서 추가 열외 가능)
-  // 유조차 대체(부)·배식조는 그 기간 종일 열외. 그날 당직/상황병 역할이면 정상 근무라 제외하지 않음.
+  // 유조차 대체(부)는 그 기간 종일 열외. 그날 당직/상황병 역할이면 정상 근무라 제외하지 않음.
   if(!existing){
-    // 전날 당직/상황병(근무취침)은 아래에서 전날 표로 다시 채워지므로 여기서는 전날 표 값을 직접 쓴다 — 칸이 아직 이전 날짜 값일 수 있음
     const roleIds=new Set([$('#gDuty').value,$('#gSit').value,$('#gNextDuty').value,$('#gNextSit').value,
                            prev?prev.dutyId:$('#gPrevDuty').value, prev?prev.situationId:$('#gPrevSit').value].filter(Boolean));
-    pb.filter(p=> p.kind==='fueltruck'||p.kind==='fuelsub'||p.kind==='mess').forEach(p=>{
+    pb.filter(p=> p.kind==='fueltruck'||p.kind==='fuelsub').forEach(p=>{
       if(roleIds.has(p.wid)) return;
       const fi = p.kind==='fueltruck' ? fuelExInfo(ds) : null;
       if(fi && fi.wid===p.wid) exMarkFuel(fi); else exMarkFull(p.wid, true);
@@ -2133,7 +2066,7 @@ function refreshGenSelectors(){
   renderExChips();
   renderFuelNotice(ds); renderCtrlNotice();
   $('#gNextHoliday').checked = existing? !!existing.nextWorkHoliday : dayGroup(addDays(ds,1),false)==='weekend' || isHolidayDate(addDays(ds,1));
-  // 전날 당직/상황병: 전날 표가 있으면 자동·비활성, 없으면 직접 입력 활성화
+  // 전날 당직/상황병: 전날 v1 표가 있으면 자동·비활성, 없거나 전날이 열람용 과거(v2) 표이면 직접 입력 활성화
   const pd=$('#gPrevDuty'), ps=$('#gPrevSit'), pv=$('#gPrevView');
   if(prev){
     fillPrevSelect(pd, DL(), prev.dutyId, false);
@@ -2142,19 +2075,19 @@ function refreshGenSelectors(){
     pv.appendChild(el('span','pill','전일 근무표에서 자동 연계'));
     if(prev.night){ const ids=Object.values(prev.night).filter(Boolean).map(nameOf); if(ids.length) pv.appendChild(el('span','pill','전일 야간 · '+esc(ids.join(', ')))); }
   }else{
+    const rawPrev=DB.schedules[addDays(ds,-1)];
     fillPrevSelect(pd, DL(), existing?existing.prevDutyId:null, true);
     fillPrevSelect(ps, SL(), existing?existing.prevSituationId:null, true);
-    pv.innerHTML='<span class="muted">전일 근무표 없음: 수동 지정 필요 (미지정 시 20:30·21:30 미편성 및 열외 미적용)</span>';
+    pv.innerHTML='<span class="muted">'+(rawPrev && rawPrev.v2
+      ? '전일 근무표가 열람용 과거(v2) 표이므로 연계하지 않습니다: 전날 당직·상황병을 직접 지정하십시오.'
+      : '전일 근무표 없음: 수동 지정 필요 (미지정 시 20:30·21:30 미편성 및 열외 미적용)')+'</span>';
   }
   // 일괄 생성 기본값: 마지막 생성일 다음날부터 1주
   if(!$('#bgStart').value){
     const L=latestSchedDate(); const s0=L?addDays(L,1):todayStr();
     $('#bgStart').value=s0; $('#bgEnd').value=addDays(s0,6);
   }
-  if(eve){   // 전환 전날: 다음날 몫은 만들지 않는다(전환일부터 새 체계)
-    ['#gNextDuty','#gNextSit','#gNext2Duty','#gNext2Sit'].forEach(id=>{ $(id).value=''; $(id).disabled=true; });
-    ['#gNextMeal','#gNextXmess'].forEach(id=>{ $(id).value='__none__'; $(id).disabled=true; });
-  }else ['#gNextDuty','#gNextSit','#gNext2Duty','#gNext2Sit','#gNextMeal','#gNextXmess'].forEach(id=>{ $(id).disabled=false; });
+  ['#gNextDuty','#gNextSit','#gNext2Duty','#gNext2Sit','#gNextMeal','#gNextMess0','#gNextMess1'].forEach(id=>{ $(id).disabled=false; });
   previewGen();
 }
 /* 전날 셀렉트 채우기: 현재 대상이 목록에 없으면(비활성/전환 등) 보강 옵션 추가 */
@@ -2359,24 +2292,35 @@ function multiVal(sel){ return Array.from(sel.selectedOptions).map(o=>o.value).f
 
 /* ----- 생성 전 미리보기 (DB 변경 금지) ----- */
 const MEALGRP_KR={weekday:'월~금', weekend:'토~일'};
-function buildPreviewCtx(){
+const MESSGRP_KR={weekday:'평일', sat:'토요일', sun:'일·휴일'};
+function genInput(){
   const ds=$('#gDate').value||todayStr();
-  const prev=DB.schedules[addDays(ds,-1)];
-  const ctx={
+  return {
     date:ds, workHoliday:$('#gHoliday').checked, nextWorkHoliday:$('#gNextHoliday').checked,
-    dutyId:$('#gDuty').value|| (prev?prev.nextDutyId:null)||null,
-    situationId:$('#gSit').value|| (prev?prev.nextSituationId:null)||null,
+    dutyId:$('#gDuty').value||null, situationId:$('#gSit').value||null,
     nextDutyId:$('#gNextDuty').value||null, nextSituationId:$('#gNextSit').value||null,
     next2DutyId:$('#gNext2Duty').value||null, next2SituationId:$('#gNext2Sit').value||null,
-    nextMealId:$('#gNextMeal').value||null,
-    mealId:$('#gMeal').value|| (prev?prev.nextMealId:null)||null,
-    xmessId:$('#gXmess').value==='__none__'?null:($('#gXmess').value||null), nextXmessId:$('#gNextXmess').value||'',
-    prevDutyId: prev?prev.dutyId : ($('#gPrevDuty').value||null),
-    prevSituationId: prev?prev.situationId : ($('#gPrevSit').value||null),
-    ...genExPayload()
+    nextMealId:$('#gNextMeal').value||null, mealId:$('#gMeal').value||null,
+    messIds:[$('#gMess0').value||'', $('#gMess1').value||''],
+    nextMessIds:[$('#gNextMess0').value||'', $('#gNextMess1').value||''],
+    prevDutyId:$('#gPrevDuty').value||null, prevSituationId:$('#gPrevSit').value||null,
+    ...genExPayload(),
+  };
+}
+function buildPreviewCtx(){
+  const ds=$('#gDate').value||todayStr();
+  const prev=prevV1Sched(ds);
+  const inp=genInput();
+  const ctx={
+    ...inp,
+    dutyId:inp.dutyId || (prev?prev.nextDutyId:null) || null,
+    situationId:inp.situationId || (prev?prev.nextSituationId:null) || null,
+    mealId:inp.mealId || (prev?prev.nextMealId:null) || null,
+    prevDutyId: prev?prev.dutyId : inp.prevDutyId,
+    prevSituationId: prev?prev.situationId : inp.prevSituationId,
   };
   ctx.stats=buildStats(ds);   // 읽기 전용
-  return {ds,ctx,prev};
+  return {ds,ctx,prev,inp};
 }
 /* 역할 표 칸 — 각 셀렉트 옆에 이름 버튼을 두고, 셀렉트 값이 바뀔 때마다 글자를 맞춘다 */
 function syncMatrixCells(){
@@ -2406,12 +2350,11 @@ function openPick(sel){
   openSheet('pickSheet');
 }
 function previewGen(){
-  if(V2() && !genEve()) return previewGen2();
-  if(genEve() && !_forceV1){ _forceV1=true; try{ return previewGen(); } finally{ _forceV1=false; } }   // 전환 전날: 구 방식 통계로 미리보기
   syncMatrixCells();
   const box=$('#gPreview'); if(!box) return;
   const ds=$('#gDate').value; if(!ds){ box.innerHTML=''; return; }
-  const {ctx}=buildPreviewCtx();
+  const {ctx, inp}=buildPreviewCtx();
+  let sim=null; try{ sim=generateDay(inp); }catch(e){ console.warn(e); }   // DB 변경 없음
   box.innerHTML='';
   // 적용 그룹
   box.appendChild(el('div','pl','미리보기'));
@@ -2439,51 +2382,73 @@ function previewGen(){
 
   // 당일 밥교대 예상
   const m1=el('div','ln'); m1.appendChild(el('span','k','당일 밥교대'));
-  if(ctx.mealId){
-    m1.appendChild(el('span','pill', esc(nameOf(ctx.mealId))+' · 수동/이전'));
+  const mg=mealGroup(ds,ctx.workHoliday);
+  if(sim && sim.mealId){
+    m1.appendChild(el('span','pill', esc(nameOf(sim.mealId))+' · '+MEALGRP_KR[mg]+(ctx.mealId?' · 수동/이전':' · 예상 순번')));
   }else{
-    const cands=mealCandidates(ds,ctx);
-    if(!cands.length){ m1.appendChild(el('span','miss','후보 없음 (미배정 예상)')); }
-    else{
-      const pick=assignMeal(ds,ctx);   // DB 변경 없음
-      const mg=mealGroup(ds,ctx.workHoliday);
-      m1.appendChild(el('span','pill', esc(nameOf(pick))+' · '+MEALGRP_KR[mg]+' 그룹'));
-      m1.appendChild(el('span','muted','(가용 '+cands.length+'명 · 예상 순번)'));
-    }
+    m1.appendChild(el('span','miss','후보 없음 (미배정 예상)'));
   }
   box.appendChild(m1);
 
-  // 다음날 밥교대(17:30 고정) 그룹 — 자동/없음/지정 + 다음날 휴무 반영
-  const m2=el('div','ln'); m2.appendChild(el('span','k','다음날 밥교대'));
-  const nds=addDays(ds,1); const nmg=mealGroup(nds,ctx.nextWorkHoliday);
-  const rnm=resolveNextMeal(ds,ctx);
-  if(rnm.id){
-    m2.appendChild(el('span','pill', esc(nameOf(rnm.id))+' · '+MEALGRP_KR[nmg]+' 그룹('+nds+')'+(rnm.auto?' · ⚙자동':'')));
-    if(rnm.auto) m2.appendChild(el('span','muted','(예상 순번)'));
-    if(rnm.id===ctx.nextDutyId||rnm.id===ctx.nextSituationId)
-      m2.appendChild(el('span','miss','익일 당직/상황병과 동일 인원 (17:30 충돌)'));
-  }else if(rnm.auto){
-    m2.appendChild(el('span','miss','익일 밥교대 후보 부족'));
+  // 당일 배식조 2명 예상
+  const xm1=el('div','ln'); xm1.appendChild(el('span','k','당일 배식조'));
+  const cm=sim ? (sim.messIds||[]) : [];
+  if(cm.length){
+    cm.forEach(id=> xm1.appendChild(el('span','pill', esc(nameOf(id)))));
+    xm1.appendChild(el('span','muted','('+MESSGRP_KR[messGroup(ds,ctx.workHoliday)]+' · CCTV 열외)'));
+  }else if(activeWorkers().some(w=>w.canXmess)){
+    xm1.appendChild(el('span','miss','미배정/후보 부족'));
   }else{
-    m2.appendChild(el('span','muted', genEve() ? '만들지 않음 (17:30은 자동 배정)' : '미편성 (17:30 공석)'));
+    xm1.appendChild(el('span','muted','[배식조 가능] 인원 없음'));
+  }
+  box.appendChild(xm1);
+
+  // 다음날 밥교대(17:30 고정)
+  const m2=el('div','ln'); m2.appendChild(el('span','k','다음날 밥교대'));
+  const nds=addDays(ds,1), nmg=mealGroup(nds,ctx.nextWorkHoliday);
+  if(sim && sim.nextMealId){
+    m2.appendChild(el('span','pill', esc(nameOf(sim.nextMealId))+' · '+MEALGRP_KR[nmg]+'('+nds+')'+(sim.nextMealAuto?' · ⚙자동':'')));
+    if(sim.nextMealId===ctx.nextDutyId||sim.nextMealId===ctx.nextSituationId)
+      m2.appendChild(el('span','miss','익일 당직/상황병과 동일 인원 (17:30 충돌)'));
+  }else if(inp.nextMealId==='__none__'){
+    m2.appendChild(el('span','muted','미편성 (17:30 공석)'));
+  }else{
+    m2.appendChild(el('span','miss','익일 밥교대 후보 부족'));
   }
   box.appendChild(m2);
 
-  // 후보 부족 점검 — 시간대 열외로 밴드마다 풀이 갈리므로 밴드별로 센다
-  const dayPool=dayCandidates(ds,ctx), nightPool=nightCandidates(ds,ctx).filter(w=>w.id!==ctx.mealId);
+  // 다음날 배식조 2명 예상 (오늘 야간 제외)
+  const xm2=el('div','ln'); xm2.appendChild(el('span','k','다음날 배식조'));
+  const nm=sim ? (sim.nextMessIds||[]) : [];
+  if(nm.length){
+    nm.forEach(id=> xm2.appendChild(el('span','pill', esc(nameOf(id)))));
+    xm2.appendChild(el('span','muted','('+MESSGRP_KR[messGroup(nds,ctx.nextWorkHoliday)]+' · 오늘 야간 제외)'));
+  }else if(inp.nextMessIds.every(v=>v==='__none__')){
+    xm2.appendChild(el('span','muted','미편성'));
+  }else{
+    xm2.appendChild(el('span','muted', activeWorkers().some(w=>w.canXmess) ? '후보 부족' : '[배식조 가능] 인원 없음'));
+  }
+  box.appendChild(xm2);
+
+  // 후보 부족 점검 — 당일 배식조·다음날 배식조 반영된 풀 기준
+  const pctx={...ctx, mealId:sim?sim.mealId:ctx.mealId, bothEx:[...ctx.bothEx,...cm], nightEx:[...ctx.nightEx,...nm]};
+  const dayPool=dayCandidates(ds,pctx), nightPool=nightCandidates(ds,pctx).filter(w=>w.id!==pctx.mealId);
   const need=el('div','ln'); need.appendChild(el('span','k','후보 충원'));
   exBands().forEach(b=>{
     const pool = b.id==='night' ? nightPool : dayPool;
-    // 그 밴드 안에 설 수 있는 칸이 하나라도 남은 사람
-    const n = pool.filter(w=> b.units.some(u=> !slotExcluded(ctx, w.id, u))).length;
+    const n = pool.filter(w=> b.units.some(u=> !slotExcluded(pctx, w.id, u))).length;
     const short = n < b.units.length;
     need.appendChild(el('span', short?'miss':'pill',
       esc(b.label)+' '+n+'명 / '+b.units.length+(b.id==='night'?'번초':'칸')+(short?' 부족':'')));
   });
-  if(genEve()){ const e=el('div','ln'); e.appendChild(el('span','k','전환 전날')); e.appendChild(el('span','muted','구 방식으로 만들되 17:30·18:30·19:30은 새 체계처럼 자동 배정합니다(새 체계 상황병 제외). 다음날 당직·상황병·밥교대·추가배식조는 만들지 않고, 전환일 주간·야간 상황병 예약은 오늘 야간에서 빠집니다.')); box.appendChild(e); }
-  if(nightPool.filter(w=> NIGHT_UNITS.some(u=>!slotExcluded(ctx,w.id,u))).length < 4)
+  if(nightPool.filter(w=> NIGHT_UNITS.some(u=>!slotExcluded(pctx,w.id,u))).length < 4)
     need.appendChild(el('span','muted','(야간 가용인원 부족: 밥교대 인원 투입 예상)'));
   box.appendChild(need);
+  if(sim && sim.warnings.length){
+    const wl=el('div','ln'); wl.appendChild(el('span','k','예상 점검'));
+    sim.warnings.forEach(w=> wl.appendChild(el('span','miss', esc(w))));
+    box.appendChild(wl);
+  }
 }
 $('#gHoliday').addEventListener('change', refreshFuelLock);
 ['#gSit','#gNextSit'].forEach(id=> $(id).addEventListener('change', renderCtrlNotice));
@@ -2492,10 +2457,9 @@ function renderCtrlNotice(){
   const box=$('#gCtrlNotice'); if(!box) return;
   const ds=$('#gDate').value, cs=sabbathWorkers(); box.innerHTML='';
   if(!ds || !cs.length || dow(ds)!==6) return;
-  box.appendChild(el('div','hint','안식교 '+cs.map(w=>esc(w.name)).join(', ')+': 토요일 07:30~14:30 열외 ('+(V2()?'위병조장·배식조 제외':'밥교대 제외')+') — 근무표 생성 시 자동 반영됩니다.'));
+  box.appendChild(el('div','hint','안식교 '+cs.map(w=>esc(w.name)).join(', ')+': 토요일 07:30~14:30 열외 (밥교대·배식조 제외) — 근무표 생성 시 자동 반영됩니다.'));
 }
-['#gDate','#gHoliday','#gNextHoliday','#gDuty','#gSit','#gNextDuty','#gNextSit','#gNext2Duty','#gNext2Sit','#gNextMeal','#gMeal','#gXmess','#gNextXmess','#gPrevDuty','#gPrevSit',
- '#g2PrevSit','#g2Sit','#g2NextSit','#g2DaySit','#g2NextDaySit','#g2GA','#g2GB','#g2NGA','#g2NGB','#g2M0','#g2M1','#g2NM0','#g2NM1']
+['#gDate','#gHoliday','#gNextHoliday','#gDuty','#gSit','#gNextDuty','#gNextSit','#gNext2Duty','#gNext2Sit','#gNextMeal','#gMeal','#gMess0','#gMess1','#gNextMess0','#gNextMess1','#gPrevDuty','#gPrevSit']
   .forEach(id=> $(id).addEventListener('change', previewGen));
 
 $('#gReload').addEventListener('click', refreshGenSelectors);
@@ -2507,24 +2471,12 @@ $('#gDate').addEventListener('change', refreshGenSelectors);
 
 $('#gRun').addEventListener('click',()=>{
   const ds=$('#gDate').value; if(!ds){alert('생성 일자를 선택하십시오.');return;}
-  const v2=V2();
-  const eve = v2 && ds===addDays(v2cfg().since,-1);   // 전환 전날: 구 방식 + 17:30~19:30만 새 방식(자동 입력)
-  if(v2 && ds<v2cfg().since && !eve){ alert('전환일('+v2cfg().since+') 전전날 이전은 새로 생성할 수 없습니다.'); return; }
   if(DB.schedules[ds] && !confirm(ds+' 근무표가 이미 존재합니다.\n기존 배정 및 수동 편집 내역을 삭제하고 새로 생성하시겠습니까?')) return;
-  const input= (v2 && !eve) ? gen2Input() : {
-    date:ds, workHoliday:$('#gHoliday').checked, nextWorkHoliday:$('#gNextHoliday').checked,
-    dutyId:$('#gDuty').value||null, situationId:$('#gSit').value||null,
-    nextDutyId:$('#gNextDuty').value||null, nextSituationId:$('#gNextSit').value||null,
-    next2DutyId:$('#gNext2Duty').value||null, next2SituationId:$('#gNext2Sit').value||null,
-    nextMealId:$('#gNextMeal').value||null, mealId:$('#gMeal').value||null,
-    xmessId:$('#gXmess').value||'__none__', nextXmessId:$('#gNextXmess').value||'',
-    prevDutyId:$('#gPrevDuty').value||null, prevSituationId:$('#gPrevSit').value||null,
-    ...genExPayload(),
-  };
+  const input=genInput();
   const t0=performance.now();
   const existed=!!DB.schedules[ds];
   const snap=snapshotDays([ds], calMd(ds)+(existed?' 재생성':' 생성'));
-  const sched = eve ? generateTransitionEve(ds, input) : v2 ? generateDay2(input) : generateDay(input);
+  const sched = generateDay(input);
   DB.schedules[ds]=sched; save();
   offerUndo(snap, calMd(ds)+' 근무표를 '+(existed?'다시 ':'')+'만들었습니다');
   const ms=Math.round(performance.now()-t0);
@@ -2595,9 +2547,7 @@ $('#bgRun').addEventListener('click',()=>{
   const detail=[];
   for(let d=start; d<=end; d=addDays(d,1)){
     if(skip && DB.schedules[d]){ skipped++; detail.push({ds:d, skipped:true}); continue; }
-    const eveD = V2() && d===addDays(v2cfg().since,-1);   // 전환 전날은 구 방식 + 17:30~19:30 새 방식
-    if(V2() && d<v2cfg().since && !eveD){ skipped++; detail.push({ds:d, skipped:true}); continue; }   // 그 이전은 만들지 않는다
-    const sched = eveD ? generateTransitionEve(d) : V2() ? generateDay2(autoInputFor(d)) : generateDay(autoInputFor(d));
+    const sched = generateDay(autoInputFor(d));
     DB.schedules[d]=sched;
     invalidateStats();                       // 다음날 생성이 이 날을 통계·전날 이전에 반영하도록
     made++;
@@ -2639,7 +2589,7 @@ function renderResultSummary(s){
 
 /* 배정 이유 — 엔진의 후보 조건·우선순위로 '왜 이 사람인지' 보여 준다 (explainAssignment) */
 function openWhy(s, key){
-  if(V2() && !s.v2){ toast('전환 이전(구 방식) 근무표는 배정 사유를 다시 계산하지 않습니다'); return; }
+  if(s.v2){ toast('열람용 과거(v2) 근무표는 배정 사유를 다시 계산하지 않습니다'); return; }
   const x=explainAssignment(s, key);
   $('#whyTitle').textContent='배정 사유';
   const b=$('#whyBody'); b.innerHTML='';
@@ -2789,9 +2739,9 @@ const EVENING_SHORT={'17:30':'다음날 밥교대','18:30':'내일 상황','19:3
 const EVENING_LABEL={'17:30':['meal','다음날 밥교대'],'18:30':['sit','다음날 상황'],'19:30':['duty','다음날 당직'],'20:30':['sit','전날 상황'],'21:30':['duty','전날 당직']};
 const ROLE_CARDS=[['duty','당직','duty'],['sit','상황병','sit'],['meal','밥교대','meal'],['nextMeal','다음날 밥교대','meal']];
 const XMESS_CARDS=[['xmess','추가배식조','patrol'],['nextXmess','다음날 추가배식조','patrol']];
-/* 추가배식조 카드는 토글한 사람이 있거나 그 표에 기록이 있을 때만 */
-function xmessOn(s){ return !!(s && (s.xmessId || s.nextXmessId)) || DB.workers.some(w=>w.active && w.canXmess); }
-/* 역할 카드 — 보기·편집 공통. 모든 역할(다음날 밥교대·추가배식 포함) 독립 셀, 편집 중에는 셀마다 [변경] */
+const MESS_CARDS=[['mess0','배식조 1','patrol'],['mess1','배식조 2','patrol'],['nextMess0','다음날 배식1','patrol'],['nextMess1','다음날 배식2','patrol']];
+function isLegacyXmessSched(s){ return !!(s && !s.v2 && !s.dailyMess && !(s.messIds&&s.messIds.length) && !(s.nextMessIds&&s.nextMessIds.length) && (s.xmessId||s.nextXmessId)); }
+/* 역할 카드 — 보기·편집 공통. 모든 역할(다음날 밥교대·배식조 포함) 독립 셀, 편집 중에는 셀마다 [변경] */
 function roleCards2(s){
   const kinds=hol=> (hol?['H']:['A','B']).map(k=>[k, GATE_KR[k]]);
   const hol=dayGroup(s.date,s.workHoliday)==='weekend', nhol=dayGroup(addDays(s.date,1),s.nextWorkHoliday)==='weekend';
@@ -2813,14 +2763,23 @@ function renderRoleCards(s, ed){
     });
     return r3;
   };
-  if(s.v2){   // 새 체계: 당일(상황병·위병조장·배식조) + 다음날 몫(오늘 야간에서 빠지는 사람)
+  if(s.v2){   // 열람용 과거(v2) 근무표
     const c=roleCards2(s), wrap=el('div'); wrap.appendChild(mk(c.today));
     const nx=el('div','roles-next'); nx.appendChild(el('small',null,'다음날 '+esc(mdw(addDays(s.date,1)))+' 위병조장·배식조 — 오늘 야간 제외')); nx.appendChild(mk(c.next));
     wrap.appendChild(nx); return wrap;
   }
-  // 관리자 보기 화면은 추가배식조를 아래 줄(당직사관·사령 자리)에 따로 보여 주므로 카드에서는 뺀다 — 편집·구성원 화면은 카드로
-  const xCards = xmessOn(s) && (ed || document.body.classList.contains('ro'));
-  return mk(ROLE_CARDS.concat(xCards?XMESS_CARDS:[]));
+  const wrap=el('div');
+  wrap.appendChild(mk(ROLE_CARDS));
+  if(isLegacyXmessSched(s)){
+    const nx=el('div','roles-next'); nx.appendChild(el('small',null,'추가배식조 (과거 기록)')); nx.appendChild(mk(XMESS_CARDS));
+    wrap.appendChild(nx);
+  }else if(s.dailyMess || (s.messIds&&s.messIds.length) || (s.nextMessIds&&s.nextMessIds.length) || ed || DB.workers.some(w=>w.active&&w.canXmess)){
+    const nx=el('div','roles-next');
+    nx.appendChild(el('small',null,'배식조 (당일 CCTV 열외 · 다음날 '+esc(mdw(addDays(s.date,1)))+' 오늘 야간 제외)'));
+    nx.appendChild(mk(MESS_CARDS));
+    wrap.appendChild(nx);
+  }
+  return wrap;
 }
 /* 상태 한 줄 — 보기 모드에서는 접힌 1줄 카드, 편집 모드에서는 자동 펼쳐 실시간 점검 */
 function schedEmptyCount(s){
@@ -2897,7 +2856,7 @@ function keepScroll(fn){
   if(key){ const b=document.querySelector('#vBody [data-k="'+key+'"]'); if(b) window.scrollBy(0, b.getBoundingClientRect().top-top); }
 }
 $$('#vMode button').forEach(b=>b.addEventListener('click',()=>{
-  if(b.dataset.m===vMode) return;
+  if(b.disabled || b.dataset.m===vMode) return;
   keepScroll(()=>{
     if(b.dataset.m==='view'){
       const n=vChangedKeys().size;
@@ -2917,7 +2876,10 @@ function renderView(){
   }
   const saved=DB.schedules[ds];
   if(vDraft && vDraft.date!==ds) vDraft=null;
-  const editing = vMode==='edit' && !document.body.classList.contains('ro') && !!saved;
+  const isArchivedV2 = !!(saved && saved.v2);
+  const editBtn=$('#vMode [data-m="edit"]'); if(editBtn) editBtn.disabled=isArchivedV2;
+  if(isArchivedV2 && vMode==='edit'){ vDraft=null; vMode='view'; }
+  const editing = vMode==='edit' && !document.body.classList.contains('ro') && !!saved && !isArchivedV2;
   if(editing && !vDraft) vDraft={date:ds, orig:clone(saved), s:clone(saved)};
   const s = editing ? vDraft.s : saved;
   $$('#vMode button').forEach(b=>b.classList.toggle('on', b.dataset.m===(editing?'edit':'view')));
@@ -2928,19 +2890,20 @@ function renderView(){
   if(s){
     if(s.workHoliday) meta.appendChild(el('span','pill','직장 휴무일'));
     if(s.nextWorkHoliday) meta.appendChild(el('span','pill','다음날 휴무'));
+    if(s.v2) meta.appendChild(el('span','pill','열람용 과거(v2)'));
   }
   if(meta.children.length) body.appendChild(meta);
   if(!s){ const ro=document.body.classList.contains('ro')||document.body.classList.contains('guest');
     body.appendChild(el('div','err', ro ? '이 날짜의 근무표가 아직 나오지 않았습니다. 관리자가 편성하면 바로 보입니다.' : '해당 일자의 근무표가 없습니다. [생성] 탭에서 먼저 생성하십시오.')); return; }
+  if(s.v2) body.appendChild(el('div','hint','열람용 과거(v2) 근무표입니다. 현재 통계·배정·검증에는 반영되지 않습니다.'));
   const changed=vChangedKeys();
   const ed = editing ? {orig:vDraft.orig, changed, onPick:openEdPick} : null;
   if(editing) body.appendChild(el('div','edbanner','<b>근무표 편집</b><span>수정 대상 슬롯의 [변경]을 선택하십시오. 저장 전까지 데이터에 반영되지 않습니다.</span>'));
   const issues = editing ? validateSchedule(s) : validateScheduleCached(s);
-  renderStatusLine(body, s, issues, editing);
+  if(!s.v2) renderStatusLine(body, s, issues, editing);
   body.appendChild(renderRoleCards(s, ed));
-  if(!editing){
-    // 관리자: 당직사관·사령 대신 추가배식조(당일·다음날) / 구성원: 종전대로 당직사관·사령
-    const ol = document.body.classList.contains('ro') ? officerLine(ds) : (s.v2 ? null : xmessLine(s));
+  if(!editing && document.body.classList.contains('ro')){
+    const ol = officerLine(ds);
     if(ol) body.appendChild(ol);
   }
   // 내 근무 강조 (이 기기에만 기억)
@@ -2950,16 +2913,18 @@ function renderView(){
   whoSel.addEventListener('change',()=>{ meSet(whoSel.value); renderView(); });
   whoRow.appendChild(whoSel); body.appendChild(whoRow);
   body.appendChild(renderSchedTimeline(s, whoSel.value||null, ed));
-  if(!editing) body.appendChild(el('p','smallnote no-print','슬롯 또는 역할 카드를 선택하면 세부 배정 사유를 확인할 수 있습니다.'));
-  { const dl=renderDayLoad(s, whoSel.value||null, editing?vDraft.orig:null), np=renderNightPool(s, whoSel.value||null);
+  if(!editing && !s.v2) body.appendChild(el('p','smallnote no-print','슬롯 또는 역할 카드를 선택하면 세부 배정 사유를 확인할 수 있습니다.'));
+  if(!s.v2){
+    const dl=renderDayLoad(s, whoSel.value||null, editing?vDraft.orig:null), np=renderNightPool(s, whoSel.value||null);
     if(document.body.classList.contains('ro')){   // 관리자 편집용 정보라 구성원 화면에서는 접어 둔다
       const d=el('details','adv no-print'); d.appendChild(el('summary',null,'사람별 근무 시간 · 야간 후보 보기')); d.appendChild(dl); d.appendChild(np); body.appendChild(d);
-    }else{ body.appendChild(dl); body.appendChild(np); } }
+    }else{ body.appendChild(dl); body.appendChild(np); }
+  }
   // 기술적인 설명과 삭제는 평소에 접어 둔다
   const det=el('details','adv no-print');
   det.appendChild(el('summary',null,'배정 상세 · 근무표 관리'));
   det.appendChild(el('p','smallnote','편성 등급: tier '+s.tier+' ('+esc(TIER_KR[s.tier]||'')+') — 등급 숫자가 높을수록 제약조건을 완화하여 편성된 근무표입니다.'));
-  det.appendChild(el('p','smallnote', s.v2 ? '바꾼 내용은 [변경사항 저장]을 눌러야 통계와 점검에 반영됩니다. 칸·위병조장·배식조는 고른 자리만 바뀌고, 규칙에 어긋나면 점검 목록에 뜹니다.'
+  det.appendChild(el('p','smallnote', s.v2 ? '열람용으로 보관된 과거(v2) 근무표입니다. 같은 날짜로 새로 생성하거나 삭제할 수 있습니다.'
     : '수정 내역은 [변경사항 저장] 시 누적 통계 및 유효성 검증에 반영됩니다. 17:30 슬롯 변경 시 해당 슬롯만 단독 교체되며, 다음날 밥교대 변경 시 연관 슬롯이 함께 자동 재조정됩니다.'));
   const delBtn=el('button','btn danger sm no-ro','당일 근무표 삭제');
   delBtn.style.margin='0 0 14px';
@@ -2985,8 +2950,8 @@ function renderView(){
 /* 사람별 이 표 근무시간 + 전날까지 하루 평균 — 편집할 때 누구를 넣을지 고르기 쉽게 덜 선 사람부터 */
 const fmtH=x=> (Math.round(x*10)/10)+'h';
 function dayLoadInfo(s){
-  const ty = s.v2 ? v2DayType(s.date, s.workHoliday) : '';   // 새 체계: 같은 종류(평일 / 주말·휴일) 기록만
-  const st = s.v2 ? buildStats2(s.date, null, ty) : buildStats(s.date), nPrev=statDates(ty).filter(d=>d<s.date).length;
+  const ty = dayType(s.date, s.workHoliday);   // 같은 종류(평일 / 주말·휴일) 기록만
+  const st = buildStats(s.date, null, false, ty), nPrev=statDates(ty).filter(d=>d<s.date).length;
   const pool=activeWorkers().filter(w=>inAvgPool(w, st, minDaysFor(nPrev))).map(w=>avgHours(st[w.id]));
   return {st, h:schedHoursByWorker(s), mean: pool.length ? pool.reduce((a,b)=>a+b,0)/pool.length : null};
 }
@@ -2994,8 +2959,8 @@ function renderDayLoad(s, who, orig){
   const {st, h, mean}=dayLoadInfo(s), oh=orig?schedHoursByWorker(orig):null;
   const avg=id=> st[id]&&st[id].denom>0 ? avgHours(st[id]) : null;
   const short=n=> String(n).replace(/^(이병|일병|상병|병장)\s+/,'');   // 한눈에 보이게 계급은 뺀다
-  // 그날 당직·상황병·밥교대는 원래 CCTV 일반 근무 대상이 아니므로 아예 뺀다
-  const roleIds=new Set(s.v2 ? [] : [s.dutyId, s.situationId, s.mealId].filter(Boolean));
+  // 당일 당직·상황병만 제외 (밥교대·배식조는 근무시간이 산입되므로 함께 표시)
+  const roleIds=new Set([s.dutyId, s.situationId].filter(Boolean));
   const ws=activeWorkers().filter(w=>!roleIds.has(w.id)), on=ws.filter(w=>presentOn(w, s.date, s)), off=ws.filter(w=>!presentOn(w, s.date, s));
   // 이날 시간별 한 줄(적은 시간부터), 줄 안에서는 평균이 낮은 사람부터 — 누구를 넣을지 위에서 고르면 된다
   const groups=new Map();
@@ -3019,7 +2984,7 @@ function renderDayLoad(s, who, orig){
   });
   box.appendChild(card);
   if(off.length) box.appendChild(el('div','off','열외: '+off.map(w=>esc(short(w.name))).join(', ')));
-  box.appendChild(el('p','smallnote',(s.v2?'상황병(당일·전날)은 열외 표시, 위병조장·배식조 시간 포함, 야간 번초 2h. 평균은 '+(v2DayType(s.date,s.workHoliday)==='we'?'주말·휴일':'평일')+' 근무표만 계산.':'당일 당직·상황병·밥교대 제외.')+' 좌측: 당일 근무시간, 성명 우측: 전일 기준 일일 평균시간. 주황: 부대 평균 초과, 녹색: 평균 미만'+(oh?', 점선: 편집 변경 인원':'')+'. 순찰 가중 포함 (공정성 지표 산출 기준과 동일).'));
+  box.appendChild(el('p','smallnote','당일 당직·상황병 제외. 야간 2h, 밥교대(월~목 5h·금 4.5h·주말·휴일 2h), 배식조(토 2h·그 외 3h) 포함. 평균은 '+(dayType(s.date,s.workHoliday)==='we'?'주말·휴일':'평일')+' 근무표만 계산. 좌측: 당일 근무시간, 성명 우측: 전일 기준 일일 평균시간. 주황: 부대 평균 초과, 녹색: 평균 미만'+(oh?', 점선: 편집 변경 인원':'')+'. 순찰 가중 포함 (공정성 지표 산출 기준과 동일).'));
   return box;
 }
 
@@ -3051,7 +3016,7 @@ function renderNightPool(s, who){
     const l=el('div','np-exl'); P.blocked.forEach(b=> l.appendChild(el('span',null,'<b>'+esc(short(nameOf(b.id)))+'</b> '+esc(b.reason)))); d.appendChild(l);
     box.appendChild(d);
   }
-  box.appendChild(el('p','smallnote', P.tiers.map((t,i)=>(i+1)+' '+t.label+': '+t.desc).join(' · ')+'. 같은 순서 안에서는 야간 배정률이 낮은 사람이 앞. 숫자 = 야간 배정률(야간 횟수 ÷ 근무 대상일)'+(s.v2?'('+(v2DayType(s.date,s.workHoliday)==='we'?'주말·휴일':'평일')+' 기록)':'')+', 테두리 = 오늘 야간 근무자, 점선 = 직접 지정·일부 번초 열외.'));
+  box.appendChild(el('p','smallnote', P.tiers.map((t,i)=>(i+1)+' '+t.label+': '+t.desc).join(' · ')+'. 같은 순서 안에서는 야간 배정률이 낮은 사람이 앞. 숫자 = 야간 배정률(야간 횟수 ÷ 근무 대상일)('+(dayType(s.date,s.workHoliday)==='we'?'주말·휴일':'평일')+' 기록), 테두리 = 오늘 야간 근무자, 점선 = 직접 지정·일부 번초 열외.'));
   return box;
 }
 /* 편집 — 누른 칸만 아래 선택창에서 바꾼다(생성 탭의 근무자 선택 시트와 같은 모양) */
@@ -3064,15 +3029,16 @@ function edKeyInfo(s, key){
   }
   if(key==='P') return {title:'17:00 추가 순찰 변경', sub:md(s.date)+' 17:00', note:'해당 슬롯 근무자만 단독 변경됩니다.'};
   if(key[0]==='D') return {title:key.slice(2)+' 근무자 변경', sub:md(s.date)+' '+key.slice(2), note:'해당 슬롯 근무자만 단독 변경됩니다.'};
-  if(key[0]==='E') return {title:key.slice(2)+' 근무자 변경', sub:md(s.date)+' '+key.slice(2)+' · '+(s.v2?'저녁':EVENING_LABEL[key.slice(2)][1]+' 칸'),
-    note: key==='E:17:30' && !s.v2 ? '해당 슬롯 근무자만 단독 변경됩니다 (외출 등). 익일 밥교대 지정 자체를 변경하려면 상단 [다음날 밥교대] 카드를 선택하십시오.' : '해당 슬롯 근무자만 단독 변경됩니다.'};
-  if(v2KeyLabel(key)){ const nx=v2RoleKey(key).next;
-    return {title:v2KeyLabel(key)+' 변경', sub:md(nx?addDays(s.date,1):s.date), note:'지정만 바뀝니다. 기존 배정과 맞지 않으면 점검 목록에 뜨니 그 칸을 직접 바꾸면 됩니다.'+(nx?' 다음날 근무표 생성 시 이 사람으로 들어갑니다.':'')}; }
-  if(key==='xmess') return {title:'추가배식조 변경', sub:md(s.date), note:'해당 일자의 추가배식조만 변경됩니다 (당일 CCTV 전체 열외 및 분모 제외). 과거 일자에 입력 시 누적 기록에 소급 반영됩니다. 기존 배정 슬롯과의 충돌 여부는 점검 목록을 확인하여 수동 조정하십시오.'};
-  if(key==='nextXmess') return {title:'다음날 추가배식조 변경', sub:md(addDays(s.date,1)), note:'익일 추가배식조만 변경됩니다. 대상자는 당일 야간 배정에서 제외되어야 합니다 (기 배정 시 점검 목록 표시). 익일 근무표 생성 시 해당 인원이 추가배식조로 지정됩니다.'};
+  if(key[0]==='E') return {title:key.slice(2)+' 근무자 변경', sub:md(s.date)+' '+key.slice(2)+' · '+EVENING_LABEL[key.slice(2)][1]+' 칸',
+    note: key==='E:17:30' ? '해당 슬롯 근무자만 단독 변경됩니다 (외출 등). 익일 밥교대 지정 자체를 변경하려면 상단 [다음날 밥교대] 카드를 선택하십시오.' : '해당 슬롯 근무자만 단독 변경됩니다.'};
+  if(v2KeyLabel(key)){ const rk=v2RoleKey(key), nx=rk.next;
+    return {title:(nx?'다음날 ':'')+'배식조 '+(rk.idx+1)+' 변경', sub:md(nx?addDays(s.date,1):s.date),
+      note: nx ? '익일 배식조 지정만 변경됩니다. 대상자는 오늘 야간에서 제외되어야 하며(기 배정 시 점검 목록 표시), 익일 근무표 생성 시 자동 연계됩니다.'
+               : '당일 배식조 지정만 변경됩니다(당일 CCTV 열외 · 근무시간/분모 산입). 기존 배정 슬롯과 충돌 시 점검 목록을 확인하여 수동 조정하십시오.'}; }
+  if(key==='xmess') return {title:'추가배식조 변경', sub:md(s.date), note:'과거 추가배식조 기록만 변경됩니다. 기존 배정 슬롯과의 충돌 여부는 점검 목록을 확인하여 수동 조정하십시오.'};
+  if(key==='nextXmess') return {title:'다음날 추가배식조 변경', sub:md(addDays(s.date,1)), note:'과거 익일 추가배식조 기록만 변경됩니다.'};
   if(key==='duty') return {title:'당직 변경', sub:md(s.date), note:'당직 지정만 변경되며 배정 슬롯은 유지됩니다.'};
-  if(key==='sit') return {title:(s.v2 && dayGroup(s.date,s.workHoliday)!=='weekend' ? '야간 상황병' : '상황병')+' 변경', sub:md(s.date), note:'지정만 바뀌고 배정 칸은 그대로입니다.'+(s.v2?' 고정 CCTV(10:30) 칸도 함께 바꾸십시오.':'')};
-  if(key==='daySit') return {title:'주간 상황병 변경', sub:md(s.date), note:'지정만 바뀌고 배정 칸은 그대로입니다. 고정 CCTV('+v2DaySitSlot(s.date)+') 칸도 함께 바꾸십시오.'};
+  if(key==='sit') return {title:'상황병 변경', sub:md(s.date), note:'상황병 지정만 변경되며 배정 슬롯은 유지됩니다.'};
   return {title:(key==='meal'?'밥교대':'다음날 밥교대')+' 변경', sub:md(s.date),
     note:'밥교대 담당자 변경 시 제약 충돌이 발생하는 슬롯만 대체 인원으로 자동 재조정합니다. 선택 시 연동 변경 슬롯이 사전 표시됩니다.'};
 }
@@ -3140,7 +3106,8 @@ function schedToInput(s){
   return {date:s.date, workHoliday:s.workHoliday, dutyId:s.dutyId, situationId:s.situationId,
     nextDutyId:s.nextDutyId, nextSituationId:s.nextSituationId,
     nextMealId: s.nextMealAuto ? '' : (s.nextMealId || '__none__'),
-    mealId:s.mealId, dayEx:s.dayEx, nightEx:s.nightEx||[], bothEx:s.bothEx, slotEx:s.slotEx, nextWorkHoliday:s.nextWorkHoliday,
+    mealId:s.mealId, messIds:schedMessIds(s), nextMessIds:schedNextMessIds(s),
+    dayEx:s.dayEx, nightEx:s.nightEx||[], bothEx:s.bothEx, slotEx:s.slotEx, nextWorkHoliday:s.nextWorkHoliday,
     prevDutyId:s.prevDutyId, prevSituationId:s.prevSituationId};
 }
 $('#vDate').addEventListener('click',()=>{ try{ if($('#vDate').showPicker) $('#vDate').showPicker(); }catch(e){} });
@@ -3156,6 +3123,7 @@ $('#vCsv').addEventListener('click',()=>{
   rows.push(['17:00(추가순찰)', nameOf(s.patrolExtra),'순찰']);
   NIGHT_BUNCHO.forEach(b=>rows.push([b.slots.join('+')+' ('+b.id+'번초)', nameOf(s.night&&s.night[b.id]),'야간']));
   if(s.v2){ if(s.daySitId) rows.push(['주간 상황병', nameOf(s.daySitId), '역할']); rows.push([s.daySitId||dayGroup(s.date,s.workHoliday)!=='weekend'?'야간 상황병':'상황병', nameOf(s.situationId), '역할']); gateList(s.gate).forEach(([k,l,id])=>rows.push([l, nameOf(id), '역할'])); (s.messIds||[]).forEach(id=>rows.push(['배식조', nameOf(id), '역할'])); }
+  else { schedMessIds(s).forEach(id=>rows.push(['배식조', nameOf(id), '역할'])); }
   downloadCsv('근무표_'+ds+'.csv', rows);
 });
 
@@ -3177,8 +3145,8 @@ function calInitYM(){
 function ymTitle(ym){ const [y,m]=ym.split('-'); return y+'년 '+Number(m)+'월'; }
 function ymShift(ym,n){ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+pad(d.getMonth()+1); }
 const calMd=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8));
-const PREBOOK_TAGCLS={vacation:'ex', exday:'ex', exboth:'ex', duty:'duty', situation:'sit', sitday:'sit',
-                      fueltruck:'patrol', fuelsub:'patrol', mess:'patrol'};
+const PREBOOK_TAGCLS={vacation:'ex', exday:'ex', exboth:'ex', duty:'duty', situation:'sit',
+                      fueltruck:'patrol', fuelsub:'patrol'};
 
 /* 그날 그 일정이 실제로 뜻하는 것 — 엔진(autoInputFor·applyFuelTruckEx)과 같은 규칙.
    휴가 마지막 날(복귀일)은 주간만 열외, 그날 야간부터 투입된다. */
@@ -3188,7 +3156,6 @@ function pbDayInfo(p, ds){
     : {word:'휴가', cls:'cw-ex', label:'휴가', cond:'휴가: 종일 열외'};
   if(p.kind==='exday') return {word:'주간', cls:'cw-ex', label:'주간 열외', cond:'주간 열외, 야간 투입 가능'};
   if(p.kind==='exboth') return {word:'열외', cls:'cw-ex', label:'모두 열외', cond:'종일 열외 (분모 제외)'};
-  if(p.kind==='mess') return {word:'배식', cls:'cw-fuel', label:'배식조', cond:'종일 열외 (분모 제외) · 당직/상황병 편성 시 정상 투입'};
   if(p.kind==='fuelsub') return {word:'유조차', cls:'cw-fuel', label:'유조차 (부)', cond:'종일 열외 · 당직/상황병 편성 시 정상 투입'};
   if(p.kind==='fueltruck'){
     const s=DB.schedules[ds], al=fuelAllowedOn(ds, s ? s.workHoliday : undefined);   // 표가 있으면 그 표의 직장 휴무일 기준
@@ -3198,8 +3165,6 @@ function pbDayInfo(p, ds){
     return {word:'유조차', cls:'cw-fuel', label:'유조차 (정)', cond:cond+' (분모 제외)'};
   }
   if(p.kind==='duty') return {word:'당직예약', cls:'cw-duty', label:'당직 예약', cond:'당직 지정'};
-  if(p.kind==='sitday') return {word:'주간상황', cls:'cw-sit', label:'주간 상황병 예약', cond:'주간 상황병 지정 (월~목 14:30·금 13:30 고정, 21:30·야간만 추가 가능)'};
-  if(V2()) return {word:'야간상황', cls:'cw-sit', label:'야간 상황병 예약', cond:'야간(당직) 상황병 지정 — 주말·휴일은 종일 상황병'};
   return {word:'상황예약', cls:'cw-sit', label:'상황병 예약', cond:'상황병 지정'};
 }
 
@@ -3210,8 +3175,9 @@ function workerDayMarks(s,wid){
   if(s.v2 && s.daySitId===wid) roles.push('주간 상황병');
   if(s.situationId===wid) roles.push(s.v2 && dayGroup(s.date,s.workHoliday)!=='weekend' ? '야간 상황병' : '상황병');
   if(s.mealId===wid) roles.push('밥교대');
-  if(s.xmessId===wid) roles.push('추가배식조');
-  if(s.v2){ gateList(s.gate).forEach(([k,l,id])=>{ if(id===wid) roles.push(l); }); if((s.messIds||[]).includes(wid)) roles.push('배식조'); }
+  if((s.messIds||[]).includes(wid)) roles.push('배식조');
+  else if(s.xmessId===wid) roles.push('추가배식조');
+  if(s.v2){ gateList(s.gate).forEach(([k,l,id])=>{ if(id===wid) roles.push(l); }); }
   const day=DAY_SLOTS.filter(sl=> (s.assign&&s.assign[sl]===wid)||(s.fixed&&s.fixed[sl]===wid));
   if(s.patrolExtra===wid) day.push('17:00순찰');
   const eve=EVENING.filter(sl=> s.fixed&&s.fixed[sl]===wid);
@@ -3224,6 +3190,7 @@ function calCellWords(ds, mode, who){
   const s=DB.schedules[ds];
   if(mode==='status'){
     if(!s) return [{t:'미편성', cls:'cw-none'}];
+    if(s.v2) return [{t:'열람(v2)', cls:'cw-none'}];
     const n=validateScheduleCached(s).length;
     return [n ? {t:'점검 '+n, cls:'cw-warn'} : {t:'표 있음', cls:'cw-ok'}];
   }
@@ -3240,7 +3207,7 @@ function calCellWords(ds, mode, who){
   prebookOn(ds).filter(p=>p.wid===who).forEach(p=>{ const i=pbDayInfo(p,ds); out.push({t:i.word, cls:i.cls}); });
   if(!s){ out.push({t:'미편성', cls:'cw-none'}); return out; }
   const mk=workerDayMarks(s,who);
-  const RC={'당직':'cw-duty','상황병':'cw-sit','밥교대':'cw-meal','추가배식조':'cw-fuel'};
+  const RC={'당직':'cw-duty','상황병':'cw-sit','밥교대':'cw-meal','배식조':'cw-fuel','추가배식조':'cw-fuel'};
   mk.roles.forEach(r=>out.push({t:r, cls:RC[r] || (r.startsWith('위병조장')?'cw-meal':'cw-fuel')}));
   if(mk.day.length) out.push({t:'주간 '+mk.day.length, cls:''});
   if(mk.eve.length) out.push({t:'저녁 '+mk.eve.length, cls:''});
@@ -3333,6 +3300,7 @@ function renderCalDetail(who){
   hdr.appendChild(el('div','d', Number(ds.slice(5,7))+'월 '+Number(ds.slice(8))+'일 ('+DOW_KR[dow(ds)]+')'));
   { const hn=holidayName(ds); if(hn) hdr.appendChild(el('span','pill','휴무일 · '+esc(hn))); }
   if(s && s.workHoliday && !holidayName(ds)) hdr.appendChild(el('span','pill','직장 휴무일'));
+  if(s && s.v2) hdr.appendChild(el('span','pill','열람용 과거(v2)'));
   const sp=el('div'); sp.style.flex='1'; hdr.appendChild(sp);
   const add=el('button','btn ghost sm no-ro','+ 일정');
   add.addEventListener('click',()=>openPbSheet(null));
@@ -3351,8 +3319,10 @@ function renderCalDetail(who){
     wrap.appendChild(el('div','cday-none','<b>근무표 미편성</b> — 해당 일자의 근무표가 생성되지 않았습니다.'));
   }else{
     const roles=el('div','cday-roles');
+    const messEntries = (s.messIds&&s.messIds.length) ? s.messIds.map(id=>['배식조','patrol',id])
+                      : s.xmessId ? [['추가배식조','patrol',s.xmessId]] : [];
     (s.v2 ? (dayGroup(ds,s.workHoliday)==='weekend' ? [['상황병','sit',s.situationId]] : [['주간 상황병','sit',s.daySitId],['야간 상황병','sit',s.situationId]]).concat(gateList(s.gate).map(([k,l,id])=>[l,'meal',id]), (s.messIds||[]).map(id=>['배식조','patrol',id]))
-          : [['당직','duty',s.dutyId],['상황병','sit',s.situationId],['밥교대','meal',s.mealId]].concat(s.xmessId?[['추가배식조','patrol',s.xmessId]]:[])).forEach(([l,c,id])=>{
+          : [['당직','duty',s.dutyId],['상황병','sit',s.situationId],['밥교대','meal',s.mealId]].concat(messEntries)).forEach(([l,c,id])=>{
       roles.appendChild(el('div',null,'<small style="color:var(--'+c+')">'+l+'</small><b>'+(id?esc(nameOf(id)):'<span class="muted">—</span>')+'</b>'));
     });
     wrap.appendChild(roles);
@@ -3367,19 +3337,23 @@ function renderCalDetail(who){
       me.style.marginTop='8px';
       wrap.appendChild(me);
     }
-    const issues=validateScheduleCached(s);
-    const iw=sec(issues.length ? '점검 사항 '+issues.length+'건' : '점검 사항');
-    iw.id='calIssues';
-    if(issues.length){ const l=el('div','cday-iss'); issues.forEach(t=>l.appendChild(el('div',null,esc(t)))); iw.appendChild(l); }
-    else iw.appendChild(el('div','cday-ok','✓ 점검 결과 특이사항 없음'));
+    if(s.v2){
+      wrap.appendChild(el('div','hint','열람용 과거(v2) 근무표 — 현재 통계·배정·검증에는 반영되지 않습니다.'));
+    }else{
+      const issues=validateScheduleCached(s);
+      const iw=sec(issues.length ? '점검 사항 '+issues.length+'건' : '점검 사항');
+      iw.id='calIssues';
+      if(issues.length){ const l=el('div','cday-iss'); issues.forEach(t=>l.appendChild(el('div',null,esc(t)))); iw.appendChild(l); }
+      else iw.appendChild(el('div','cday-ok','✓ 점검 결과 특이사항 없음'));
+    }
   }
 
   const pbs=prebookOn(ds).filter(p=>!who||p.wid===who);
   const lw=sec('휴가·열외·예약');
   if(pbs.length){
     const l=el('div','cday-list');
-    const order={vacation:0,exday:1,exboth:2,fueltruck:3,fuelsub:4,mess:5,duty:6,situation:7};
-    pbs.slice().sort((a,b)=>order[a.kind]-order[b.kind]).forEach(p=>{
+    const order={vacation:0,exday:1,exboth:2,fueltruck:3,fuelsub:4,duty:5,situation:6};
+    pbs.slice().sort((a,b)=>(order[a.kind]??9)-(order[b.kind]??9)).forEach(p=>{
       const i=pbDayInfo(p,ds);
       const it=el('div','cday-item');
       it.appendChild(el('span','tag '+PREBOOK_TAGCLS[p.kind], esc(i.label)));
@@ -3523,15 +3497,14 @@ $('#hdAdd').addEventListener('click',()=>{
 /* ----- 일정 사전 등록 ----- */
 function renderPrebookForm(){
   const kind=$('#pbKind').value;
-  const list = kind==='duty'? dutyList() : (kind==='situation'||kind==='sitday')? sitList() : activeWorkers();
+  const list = kind==='duty'? dutyList() : kind==='situation'? sitList() : activeWorkers();
   const keep=$('#pbWho').value;
   fillSelect($('#pbWho'), list, {blank:'— 선택 —', selected:keep||null});
-  // 당직/상황 예약은 하루, 유조차 운전병·배식조는 주 단위(자동 월~일)라 종료일 입력 숨김
-  $('#pbEndField').style.display = (kind==='duty'||kind==='situation'||kind==='sitday'||kind==='fueltruck'||kind==='mess') ? 'none' : '';
+  // 당직/상황 예약은 하루, 유조차 운전병은 주 단위(자동 월~일)라 종료일 입력 숨김
+  $('#pbEndField').style.display = (kind==='duty'||kind==='situation'||kind==='fueltruck') ? 'none' : '';
   if(!$('#pbStart').value) $('#pbStart').value=todayStr();
   const st=$('#pbKindNote');
   if(kind==='fueltruck') st.innerHTML='<div class="hint">유조차 운전병: 선택 일자가 포함된 주(월~일) 전체로 등록되며 CCTV 근무에서 전체 열외(분모 제외)됩니다. 단, 당직/상황병 편성 일자는 부 운전병이 유조차를 운행하므로 해당 역할 근무는 정상 투입됩니다.</div>';
-  else if(kind==='mess') st.innerHTML='<div class="hint">배식조: 선택 일자가 포함된 주(월~일) 전체로 등록되며 CCTV 근무에서 전체 열외(분모 제외)됩니다. 동일 주차 다수 인원 등록이 가능하며, 당직/상황병 편성 일자는 해당 역할 근무에 정상 투입됩니다.</div>';
   else if(kind==='fuelsub') st.innerHTML='<div class="hint">유조차 대체(부 운전병): 정 운전병의 당직 편성 등으로 운행 불가 시 지정하십시오. 지정 기간 동안 CCTV 근무에서 전체 열외됩니다.</div>';
   else if(kind==='vacation') st.innerHTML='<div class="hint">휴가 복귀일(최종일)은 주간만 열외되며, 당일 야간 번초부터 근무 투입 대상입니다.</div>';
   else if(kind==='exboth') st.innerHTML='<div class="hint">해당 기간 전 슬롯 열외 처리되며 통계 분모(근무표 수)에서도 제외됩니다.</div>';
@@ -3602,7 +3575,7 @@ $('#pbAdd').addEventListener('click',()=>{
   }
   // 수정: 원래 일정을 빼고 같은 id로 다시 넣는다
   if(pbEditId) DB.prebook=DB.prebook.filter(x=>x.id!==pbEditId);
-  if(kind==='duty'||kind==='situation'||kind==='sitday'){
+  if(kind==='duty'||kind==='situation'){
     end=start;
     // 당직/상황병 예약은 날짜당 1명 — 같은 날짜 기존 예약은 교체
     DB.prebook=DB.prebook.filter(p=>!(p.kind===kind && p.start<=start && start<=p.end));
@@ -3611,11 +3584,6 @@ $('#pbAdd').addEventListener('click',()=>{
     // 유조차 운전병은 주당 1명 — 같은 주 기존 등록은 교체 (normPrebook이 월~일로 맞춤)
     const mon=weekMonday(start);
     DB.prebook=DB.prebook.filter(p=>!(p.kind==='fueltruck' && p.start===mon));
-  }
-  if(kind==='mess'){
-    // 배식조는 같은 주에 여러 명 — 같은 사람의 같은 주 중복 등록만 하나로 합친다
-    const mon=weekMonday(start);
-    DB.prebook=DB.prebook.filter(p=>!(p.kind==='mess' && p.start===mon && p.wid===wid));
   }
   if(!end || end<start) end=start;
   const p=normPrebook({id:pbEditId||undefined,kind,wid,start,end});
@@ -3664,10 +3632,11 @@ function renderCount(){
   if(totalSched && totalSched<7){ const n=el('p','hint kpinote','편성된 근무표가 '+totalSched+'일로 표본이 적어 편차 지표(CV·지니) 변동폭이 클 수 있습니다.'); n.style.margin='-6px 0 12px'; kpi.after(n); }
 
   const t=$('#cTable'); t.innerHTML='';
-  if(V2()) renderCountTable2(t, ws, st); else {
   const head=el('tr');
-  const showX=DB.workers.some(w=>w.canXmess) || ws.some(w=>st[w.id].xmessNum>0);
-  ['근무자','구분','분모','누적h','평균h','월화목','수','금','토일','야간율','번초1~4','밥교대','순찰'].concat(showX?['추가배식']:[]).forEach(h=>{
+  const sumM=o=>o.weekday+o.sat+o.sun;
+  const showX=DB.workers.some(w=>w.canXmess) || ws.some(w=>sumM(st[w.id].messNum)>0);
+  ['근무자','구분','분모','누적h','평균h','월화목','수','금','토일','야간율','번초1~4','밥교대']
+    .concat(showX?['배식(평)','배식(토)','배식(일·휴)']:[], ['순찰']).forEach(h=>{
     const th=el('th',/h|율|분모/.test(h)?'num':'',h); head.appendChild(th);
   });
   t.appendChild(head);
@@ -3675,11 +3644,11 @@ function renderCount(){
   ws.sort((a,b)=>avgHours(st[b.id])-avgHours(st[a.id]));
   const maxAvg=ws.reduce((m,w)=>Math.max(m,avgHours(st[w.id])),0);
   ws.forEach(w=>{
-    const r=st[w.id], tr=el('tr');
+    const r=st[w.id], tr=el('tr'), mt=sumM(r.messNum);
     if(!w.active) tr.className='inactive-row';
     const role=roleLabel(w);
     tr.appendChild(el('td','', esc(w.name)+(w.countResetAt?' <span class="pill">전환</span>':'')));
-    tr.appendChild(el('td','', role + (w.canMeal?'':' ·밥X')));
+    tr.appendChild(el('td','', role + (w.canMeal?'':' ·밥X') + (w.canXmess?'':' ·배식X')));
     tr.appendChild(el('td','num', r.denom));
     tr.appendChild(el('td','num', r.hours.toFixed(1)));
     tr.appendChild(barCell(avgHours(r).toFixed(2), maxAvg>0?avgHours(r)/maxAvg:0));
@@ -3690,16 +3659,15 @@ function renderCount(){
     tr.appendChild(barCell(pct(r.nightNum,r.nightDen), rate(r.nightNum,r.nightDen)));
     tr.appendChild(el('td','num', [1,2,3,4].map(b=>r.bunchoNum[b]).join('/')));
     tr.appendChild(el('td','num', r.mealNum+' ('+pct(r.mealNum,r.mealDen)+')'));
+    if(showX) ['weekday','sat','sun'].forEach(k=> tr.appendChild(el('td','num', (w.canXmess||mt) ? r.messNum[k]+' ('+pct(r.messNum[k],r.messDen[k])+')' : '—')));
     tr.appendChild(el('td','num', r.patrolNum+' ('+pct(r.patrolNum,r.patrolDen)+')'));
-    if(showX) tr.appendChild(el('td','num', (w.canXmess||r.xmessNum) ? r.xmessNum+' ('+pct(r.xmessNum,r.xmessDen)+')' : '—'));
     t.appendChild(tr);
   });
-  }
   // 상세 카드
   renderFairness(st);
   renderNightRates(st);
   renderMealRates(st);
-  if(V2()){ renderPtimeRates(st); renderMessRates(st); }
+  renderMessRates(st);
   renderPatrolRates(st);
   if(!$('#cSlotGrp').options.length){
     fillGroupFilter($('#cSlotGrp'));
@@ -3710,19 +3678,22 @@ function renderCount(){
 }
 /* 카운트 탭 필터 상태: 전체/월별 보기 + 신병 제외 */
 function countMonth(){ return $('#cView').value==='month' ? ($('#cMonth').value||null) : null; }
-/* 신병→역할 전환자는 전환일(카운트 초기화) 이후 기록으로만 센다 — 배정 엔진·내 근무와 같은 기준.
-   (예전엔 '신병 제외'를 끄면 신병 시절 기록까지 합쳐 보여 주고, 그 대신 전환자를 평균에서 빼서
-   이미 전환한 지 오래된 사람이 계속 평균 대상에서 빠졌다) */
-/* 새 체계 화면용 통계 — CCTV 지표는 고른 종류(평일 / 주말·휴일)만, 위병조장·배식조는 종류와 무관하게 전체 기간으로 센다
-   (평일만 보면 주말·휴일 위병조장이 0, 주말만 보면 A·B가 0으로 나오던 문제) */
-function v2ViewStats(month, type){
-  const st=buildStats2(null, month, type);
+/* 화면용 통계 — CCTV·야간·순찰·평균시간은 고른 종류(평일 / 주말·휴일)만,
+   밥교대·배식조는 평일/주말 선택과 무관하게 전체 기간으로 집계 */
+function viewStats(month, type){
+  const st=buildStats(null, month, false, type||'');
   if(!type) return st;
-  const all=buildStats2(null, month), out={};
-  Object.keys(st).forEach(id=>{ out[id]=Object.assign({}, st[id], all[id] ? {gate:all[id].gate, messNum:all[id].messNum, messDen:all[id].messDen, messLast:all[id].messLast} : {}); });
+  const all=buildStats(null, month, false, ''), out={};
+  Object.keys(st).forEach(id=>{
+    const a=all[id];
+    out[id]=Object.assign({}, st[id], a ? {
+      mealNum:a.mealNum, mealDen:a.mealDen, mealGNum:a.mealGNum, mealGDen:a.mealGDen, lastMeal:a.lastMeal,
+      messNum:a.messNum, messDen:a.messDen, messLast:a.messLast
+    } : {});
+  });
   return out;
 }
-function countStats(){ return V2() ? v2ViewStats(countMonth(), cTypeNow()) : buildStats(null, countMonth(), false); }
+function countStats(){ return viewStats(countMonth(), cTypeNow()); }
 /* 표본이 너무 적은 사람(그 범위 근무일이 짧음)은 하루 평균이 크게 흔들리므로 평균 계산에서만 뺀다 */
 /* 평균 계산 대상 — 카운트·내 근무·더보기 요약이 모두 이 한 기준을 쓴다:
    비신병·비운항병(활성) + 그 범위 근무일이 최소 기준 이상(7일, 범위의 근무표가 적으면 그 25%) */
@@ -3732,7 +3703,7 @@ function countMinDays(){ const m=countMonth(); return minDaysFor(statDates(cType
 function countFair(w){
   return inAvgPool(w, countStats(), countMinDays());
 }
-function countExLabel(){ return '평균 계산 제외 — '+(V2()?'신병':'신병·말년·운항병')+'·근무일 '+countMinDays()+'일 미만'+($('#cShowArchived').checked?'·보관':''); }
+function countExLabel(){ return '평균 계산 제외 — 신병·말년·운항병·근무일 '+countMinDays()+'일 미만'+($('#cShowArchived').checked?'·보관':''); }
 function refreshCountMonths(){
   const sel=$('#cMonth');
   const months=[...new Set(statDates().map(d=>d.slice(0,7)))].sort().reverse();
@@ -3766,12 +3737,12 @@ function statSummary(vals){
   return { n, mean, sd:stdev(vals), cv:cv(vals), min:n?Math.min(...vals):0, max:n?Math.max(...vals):0, gini:gini(vals) };
 }
 /* 평균 계산에 들어가는 사람 — 신병·말년·운항병은 부하가 고정/의도적이고, 보관 인원은 앞으로 배정되지 않는다 */
-function isFairW(w){ return w.active && !isRecruit(w) && (V2() || !isNavigator(w)); }
+function isFairW(w){ return w.active && !isRecruit(w) && !isNavigator(w); }
 
 /* 카운트 탭 상태 (이 기기에만 기억) */
 const CTAB_KEY='cctv_ctab_v1';
 const cSub={night:'all', meal:'total', patrol:'total', gate:'A', mess:'weekday'};
-function cTabGet(){ try{ const p=localStorage.getItem(CTAB_KEY)||'night'; return (!V2() && (p==='ptime'||p==='mess')) ? 'night' : p; }catch(e){ return 'night'; } }
+function cTabGet(){ try{ const p=localStorage.getItem(CTAB_KEY)||'night'; return p==='ptime' ? 'night' : p; }catch(e){ return 'night'; } }
 function cTabSet(p){
   try{ localStorage.setItem(CTAB_KEY,p); }catch(e){}
   $$('#cTabs button').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
@@ -3844,7 +3815,6 @@ function renderNightRates(st){
   renderRank($('#cNight'), countWs(st), num, den, opts.find(o=>o[0]===k)[1]);
 }
 function renderMealRates(st){
-  if(V2()) return renderGateRates(st);
   const opts=[['total','합계'],['weekday','월~금'],['weekend','토~일']];
   subChips($('#cMealSub'), opts, cSub.meal, v=>{ cSub.meal=v; renderMealRates(countStats()); });
   const k=cSub.meal, R=w=>st[w.id];
@@ -3859,7 +3829,7 @@ function renderPatrolRates(st){
 }
 /* 시간대별 — 칸 색은 그 시간대 평균과의 차이(파랑=적게, 빨강=많이, 회색=평균 ±3%p) */
 function renderSlotRates(st){
-  const SL=V2()?DAY_SLOTS.concat(EVENING):DAY_SLOTS;
+  const SL=DAY_SLOTS;
   const sel=$('#cSlotGrp'), grp=sel.value||'all';
   subChips($('#cSlotSub'), Array.from(sel.options).map(o=>[o.value,o.textContent]), grp, v=>{ sel.value=v; sel.dispatchEvent(new Event('change')); });
   const ws=countWs(st);
@@ -3867,14 +3837,9 @@ function renderSlotRates(st){
     const num = grp==='all' ? r.slotNum[sl] : r.slotGNum[grp][sl];
     return {num, den, p: den>0 ? 100*num/den : null}; };
   const fair=ws.filter(countFair), other=ws.filter(w=>!countFair(w));
-  // 새 체계: 상황병은 평일 개인정비 칸(17:30·18:30·19:30, 금 16:30)에 들어가지 않으므로 일반병과 섞어 평균을 내면
-  // 상황병은 그 칸이 파랑·나머지가 빨강, 일반병은 반대로 보인다 → 구분별로 따로 평균을 내고 따로 묶어 보여 준다
-  const groups = V2() ? [['일반병', fair.filter(w=>!isSituationW(w))], ['상황병', fair.filter(isSituationW)]].filter(g=>g[1].length) : [['', fair]];
-  const barred=(w,sl)=> V2() && isSituationW(w) && ['mtth','wed','fri'].includes(grp) && (['17:30','18:30','19:30'].includes(sl) || (grp==='fri' && sl==='16:30'));
-  const avgOf=list=>{ const a={}; SL.forEach(sl=>{ const ps=list.filter(w=>!barred(w,sl)).map(w=>val(w,sl).p).filter(p=>p!=null); a[sl]=ps.length? ps.reduce((x,y)=>x+y,0)/ps.length : null; }); return a; };
+  const avgOf=list=>{ const a={}; SL.forEach(sl=>{ const ps=list.map(w=>val(w,sl).p).filter(p=>p!=null); a[sl]=ps.length? ps.reduce((x,y)=>x+y,0)/ps.length : null; }); return a; };
   const box=$('#cSlot'); box.innerHTML='';
   const wrap=el('div','hm-wrap'), hm=el('div','hm');
-  // 칸 수가 체계마다 다르다(구 11칸 / 새 체계 저녁 포함 16칸) — 열 수를 실제 칸 수에 맞춘다
   hm.style.gridTemplateColumns='72px repeat('+SL.length+',minmax(24px,1fr))'; hm.style.minWidth=(72+SL.length*26)+'px';
   hm.appendChild(el('div'));
   SL.forEach(sl=>hm.appendChild(el('div','hh',sl)));
@@ -3883,9 +3848,9 @@ function renderSlotRates(st){
     let last=null;
     const hn=el('div','hn'+(w.active?'':' inactive-row'), esc(w.name)); hm.appendChild(hn);
     SL.forEach(sl=>{
-      const v=val(w,sl), av=colAvg ? colAvg[sl] : null, bar=barred(w,sl);
-      const c=el('div','c', bar||v.p==null?'–':String(Math.round(v.p)));
-      if(muted||bar||v.p==null||av==null) c.classList.add('x');
+      const v=val(w,sl), av=colAvg ? colAvg[sl] : null;
+      const c=el('div','c', v.p==null?'–':String(Math.round(v.p)));
+      if(muted||v.p==null||av==null) c.classList.add('x');
       else{
         const d=v.p-av;
         if(Math.abs(d)>=3) c.style.background='color-mix(in srgb,var('+(d<0?'--dv-lo':'--dv-hi')+') '+Math.round(20+Math.min(1,(Math.abs(d)-3)/12)*50)+'%,var(--panel))';
@@ -3893,19 +3858,18 @@ function renderSlotRates(st){
       c.addEventListener('click',()=>{
         hm.querySelectorAll('.c').forEach(x=>x.classList.remove('sel')); c.classList.add('sel');
         tip.innerHTML='<b>'+esc(w.name)+' · '+sl+'</b> ('+esc(grp==='all'?'전체':DAYGROUP_KR[grp])+') · '+v.num+'/'+v.den+(v.p!=null?' = '+Math.round(v.p)+'%':'')
-          +(bar?' · 상황병은 개인정비 칸에서 제외':av!=null?' · '+(V2()?(isSituationW(w)?'상황병':'일반병')+' ':'')+'해당 시간대 평균 '+Math.round(av)+'%':'')+(muted?' · 평균 산정 제외':'');
+          +(av!=null?' · 해당 시간대 평균 '+Math.round(av)+'%':'')+(muted?' · 평균 산정 제외':'');
         tip.style.display=''; rowEnd.after(tip);
       });
       hm.appendChild(c); last=c;
     });
     const rowEnd=last;
   };
-  groups.forEach(([label, list])=>{ const a=avgOf(list);
-    if(label) hm.appendChild(el('div','gap',esc(label)+' '+list.length+'명 · '+esc(label)+'끼리 평균과 비교'));
-    list.forEach(w=>addRow(w,false,a)); });
+  const a=avgOf(fair);
+  fair.forEach(w=>addRow(w,false,a));
   if(other.length){ hm.appendChild(el('div','gap',countExLabel())); other.forEach(w=>addRow(w,true,null)); }
   wrap.appendChild(hm); box.appendChild(wrap);
-  box.appendChild(el('div','hmleg','<span>적게</span><i class="lo2"></i><i class="lo1"></i><i class="mid"></i><i class="hi1"></i><i class="hi2"></i><span>많이</span><span class="sp"></span><span>칸 숫자 = 배정률(%) · 색 = 시간대 평균 대비'+(V2()?'(같은 구분끼리)':'')+'</span>'));
+  box.appendChild(el('div','hmleg','<span>적게</span><i class="lo2"></i><i class="lo1"></i><i class="mid"></i><i class="hi1"></i><i class="hi2"></i><span>많이</span><span class="sp"></span><span>칸 숫자 = 배정률(%) · 색 = 시간대 평균 대비</span>'));
   box.appendChild(el('div','hint','슬롯 선택 시 하단에 횟수/분모 및 시간대 평균이 표시됩니다.'));
 }
 /* 공정성 — 지표마다 사람을 점으로 찍는다. 같은 값은 위로 쌓는다 */
@@ -3913,25 +3877,13 @@ function renderSlotRates(st){
    사람마다 분모(겪은 근무표 수)가 달라 횟수로는 비교가 안 되므로 배정률로 본다. 분모 0인 사람은 그 지표에서 뺀다 */
 function fairMetrics(st){
   const pr=(num,den)=> den>0 ? 100*num/den : null;
-  if(V2()){
-    const G=g=> w=> isGeneralW(w) ? pr(st[w.id].gate[g].num, st[w.id].gate[g].den) : null;
-    const mt=r=>[r.messNum.weekday+r.messNum.sat+r.messNum.sun, r.messDen.weekday+r.messDen.sat+r.messDen.sun];
-    return [
-      ['평균 근무시간','h/일',2, w=>avgHours(st[w.id])],
-      ['개인정비시간 CCTV','h/일',2, w=> st[w.id].pDen>0 && !isSituationW(w) ? st[w.id].pHours/st[w.id].pDen : null],
-      ['야간 · 평일전야','%',0, w=>pr(st[w.id].nightGNum.weekday, st[w.id].nightGDen.weekday)],
-      ['야간 · 휴일전야','%',0, w=>pr(st[w.id].nightGNum.holiday, st[w.id].nightGDen.holiday)],
-      ['위병조장A','%',0, G('A')], ['위병조장B','%',0, G('B')], ['위병조장 주말·휴일','%',0, G('H')],
-      ['배식조','%',0, w=> w.canXmess ? pr(...mt(st[w.id])) : null],
-      ['추가순찰 · 평일','%',0, w=>pr(st[w.id].patrolGNum.weekday, st[w.id].patrolGDen.weekday)],
-      ['추가순찰 · 주말/휴일','%',0, w=>pr(st[w.id].patrolGNum.weekend, st[w.id].patrolGDen.weekend)],
-    ];
-  }
+  const mt=r=>[r.messNum.weekday+r.messNum.sat+r.messNum.sun, r.messDen.weekday+r.messDen.sat+r.messDen.sun];
   return [
     ['평균 근무시간','h/일',2, w=>avgHours(st[w.id])],
     ['야간 · 평일전야','%',0, w=>pr(st[w.id].nightGNum.weekday, st[w.id].nightGDen.weekday)],
     ['야간 · 휴일전야','%',0, w=>pr(st[w.id].nightGNum.holiday, st[w.id].nightGDen.holiday)],
     ['밥교대','%',0, w=>pr(st[w.id].mealNum, st[w.id].mealDen)],
+    ['배식조','%',0, w=> w.canXmess ? pr(...mt(st[w.id])) : null],
     ['추가순찰 · 평일','%',0, w=>pr(st[w.id].patrolGNum.weekday, st[w.id].patrolGDen.weekday)],
     ['추가순찰 · 주말/휴일','%',0, w=>pr(st[w.id].patrolGNum.weekend, st[w.id].patrolGDen.weekend)],
   ];
@@ -3991,12 +3943,12 @@ function pct(n,d){ return d>0?Math.round(100*n/d)+'%':'–'; }
 function countCsvName(base){ const m=countMonth(); return base+(m?'_'+m:'')+'.csv'; }
 $('#cCsv').addEventListener('click',()=>{
   const st=countStats();
-  if(V2()){ downloadCsv(countCsvName('근무카운트'), countRows2(st)); return; }
-  const rows=[['근무자','구분','분모','누적시간','평균시간','월화목%','수%','금%','토일%','야간%','번초1','번초2','번초3','번초4','밥교대','순찰']];
+  const rows=[['근무자','구분','분모','누적시간','평균시간','월화목%','수%','금%','토일%','야간%','번초1','번초2','번초3','번초4','밥교대','배식_평일','배식_토','배식_일휴일','순찰']];
   countWs(st).forEach(w=>{ const r=st[w.id];
     rows.push([w.name, roleLabel(w), r.denom, r.hours.toFixed(1), avgHours(r).toFixed(2),
       pct(r.groupNum.mtth,r.groupDen.mtth),pct(r.groupNum.wed,r.groupDen.wed),pct(r.groupNum.fri,r.groupDen.fri),pct(r.groupNum.weekend,r.groupDen.weekend),
-      pct(r.nightNum,r.nightDen), r.bunchoNum[1],r.bunchoNum[2],r.bunchoNum[3],r.bunchoNum[4], r.mealNum, r.patrolNum]);
+      pct(r.nightNum,r.nightDen), r.bunchoNum[1],r.bunchoNum[2],r.bunchoNum[3],r.bunchoNum[4],
+      r.mealNum, r.messNum.weekday, r.messNum.sat, r.messNum.sun, r.patrolNum]);
   });
   downloadCsv(countCsvName('근무카운트'),rows);
 });
@@ -4011,11 +3963,6 @@ $('#cNightCsv').addEventListener('click',()=>{
 });
 $('#cMealCsv').addEventListener('click',()=>{
   const st=countStats();
-  if(V2()){
-    const rows=[['이름','A_횟수','A_분모','BC_횟수','BC_분모','주말휴일_횟수','주말휴일_분모']];
-    countWs(st).filter(w=>isGeneralW(w)).forEach(w=>{ const g=st[w.id].gate; rows.push([w.name, g.A.num, g.A.den, g.B.num, g.B.den, g.H.num, g.H.den]); });
-    downloadCsv(countCsvName('위병조장배정률'),rows); return;
-  }
   const rows=[['이름','월금_횟수','월금_분모','토일_횟수','토일_분모','합계_횟수','합계_분모']];
   countWs(st).filter(w=>w.canMeal||st[w.id].mealNum>0).forEach(w=>{ const r=st[w.id];
     rows.push([w.name, r.mealGNum.weekday, r.mealGDen.weekday, r.mealGNum.weekend, r.mealGDen.weekend, r.mealNum, r.mealDen]);
@@ -4033,7 +3980,7 @@ $('#cPatrolCsv').addEventListener('click',()=>{
 $('#cSlotCsv').addEventListener('click',()=>{
   const st=countStats();
   const grp=$('#cSlotGrp').value||'all';
-  const SL=V2()?DAY_SLOTS.concat(EVENING):DAY_SLOTS;
+  const SL=DAY_SLOTS;
   const rows=[['이름','분모',...SL]];
   countWs(st).forEach(w=>{ const r=st[w.id];
     const den=grp==='all'?r.slotDen:r.groupDen[grp];
@@ -4051,25 +3998,6 @@ function pMatch(w,f){ const v=roleValue(w); return f==='all' || v===f || (f==='e
 /* ---------- 당직사관 · 당직사령 (구성원 참여 기록) ----------
    명단은 관리자가 관리(DB.officers → 근무표와 함께 업로드), 날짜별 기록은 구성원이 서버(officerLog)에 직접 쓴다. */
 function officerList(role){ return (DB.officers && DB.officers[role]) || []; }
-/* 근무표 확인(관리자) — 당직사관·사령 줄 자리에 추가배식조 당일·다음날. 누르면 배정 이유 */
-function xmessLine(s){
-  // 관리자 화면은 항상 보인다 — 아직 아무도 토글하지 않았거나 기능 이전에 만든 표면 그 사실을 알려 준다
-  const box=el('div','ofl'); box.setAttribute('aria-label', calMd(s.date)+' 추가배식조');
-  XMESS_CARDS.forEach(([key,label,c])=>{
-    const id=schedKeyGet(s,key);
-    const cEl=el(id?'button':'div','of');
-    if(id){ cEl.type='button'; cEl.addEventListener('click',()=>openWhy(s, key)); cEl.title='눌러서 배정 이유 보기'; }
-    const dt=key==='nextXmess' ? '<span class="dt">'+esc(mdw(addDays(s.date,1)))+'</span>' : '';
-    cEl.appendChild(el('small',null,'<i style="background:var(--'+c+')"></i><span>'+esc(label)+'</span>'+dt));
-    cEl.appendChild(el('b', id?null:'none', id ? fmtRankName(id) : '없음'));
-    box.appendChild(cEl);
-  });
-  const anyOn=DB.workers.some(w=>w.active && w.canXmess);
-  const why = !anyOn ? '[추가배식조 가능] 설정된 인원이 없습니다. [더보기 › 근무자 관리]에서 대상자를 지정하십시오.'
-    : (!s.xmessId && !s.nextXmessId) ? '추가배식조 기록이 없습니다. 재생성하거나 [근무표 › 편집]에서 수동 지정하십시오 (평일 한정, 다음날 추가배식조는 전일 표 연동).' : '';
-  if(why) box.appendChild(el('div','by',esc(why)));
-  return box;
-}
 function officerLine(ds){
   const api=window.OFFICER_API;
   if(!api || !api.readable()) return null;
@@ -4149,9 +4077,8 @@ function renderPeople(){
   renderOfficerAdmin();
   const act=DB.workers.filter(w=>w.active), arch=DB.workers.filter(w=>!w.active);
   const fb=$('#pFilter'); fb.innerHTML='';
-  if(V2() && pFilter==='etc') pFilter='all';
   { const pr=$('#pRole'), cur=pr.value; pr.innerHTML=''; roleOpts().forEach(([v,l])=>{ const o=el('option'); o.value=v; o.textContent=l; pr.appendChild(o); }); if(roleOpts().some(([v])=>v===cur)) pr.value=cur; }
-  (V2()?PFILTERS2:PFILTERS).forEach(([v,l])=>{
+  PFILTERS.forEach(([v,l])=>{
     const b=el('button', v===pFilter?'on':'', esc(l)+' '+act.filter(w=>pMatch(w,v)).length);
     b.addEventListener('click',()=>{ pFilter=v; renderPeople(); });
     fb.appendChild(b);
@@ -4162,14 +4089,13 @@ function renderPeople(){
     const left=el('div');
     const cls = v==='duty'?'duty' : v==='situation'?'sit' : v==='navigator'?'nav' : 'kind';
     left.appendChild(el('div','pn', esc(w.name)+' <span class="tag '+cls+'">'+esc(roleLabel(w))+'</span>'+(w.isSabbath?' <span class="tag kind">안식교</span>':'')+(w.countResetAt?' <span class="pill">전환 '+esc(w.countResetAt)+'</span>':'')));
-    const meta = V2() ? (w.canXmess?['배식조 가능']:[]) : [w.canMeal?'밥교대 가능':'밥교대 불가'];
-    if(w.canXmess && !V2()) meta.push('추가배식조');
+    const meta = [w.canMeal?'밥교대 가능':'밥교대 불가'];
+    if(w.canXmess) meta.push('배식조');
     const ip=(w.inactivePeriods||[]).length; if(ip) meta.push('비활성 기간 '+ip+'개');
     if(w.enlistDate) meta.push('전역 '+dischargeDate(w.enlistDate));
     left.appendChild(el('div','pm', esc(meta.join(' · '))));
     c.appendChild(left);
     c.appendChild(el('span','sp'));
-    if(!V2()) c.appendChild(el('div','ph', esc(String(w.baseHours||0))+'h<small>기존 누적</small>'));
     c.addEventListener('click',()=>openWorkerSheet(w.id));
     return c;
   };
@@ -4210,30 +4136,18 @@ function openWorkerSheet(id){
     save(); refreshAll(); toast('저장됨');
   });
   field('구분', sel);
-  // 밥교대 · 활성
+  // 밥교대 · 배식조 · 안식교
   const sw=(label, checked, onChange)=>{ const lab=el('label','sw'); const cb=el('input'); cb.type='checkbox'; cb.checked=checked;
     cb.addEventListener('change',()=>onChange(cb.checked)); lab.appendChild(cb); lab.appendChild(document.createTextNode(' '+label)); return lab; };
   const sabbathSw=()=> sw('안식교', !!w.isSabbath, v=>{ w.isSabbath=v; save(); refreshAll(); toast('저장됨'); });
   const row=el('div','flexgap'); row.style.gap='18px'; row.style.marginBottom='12px';
-  if(!V2()){
   row.appendChild(sw('밥교대 투입 가능', w.canMeal, v=>{w.canMeal=v;save();renderPeople();toast('저장됨');}));
-  }
-  row.appendChild(sw(V2()?'배식조 가능':'추가배식조 가능', !!w.canXmess, v=>{ w.canXmess=v; if(v && !w.xmessSince) w.xmessSince=todayStr(); save(); refreshAll(); toast('저장됨'); }));   // 켠 날부터 순번 분모를 센다
+  row.appendChild(sw('배식조 가능', !!w.canXmess, v=>{ w.canXmess=v; if(v && !w.xmessSince) w.xmessSince=todayStr(); save(); refreshAll(); toast('저장됨'); }));
   row.appendChild(sabbathSw());
   f.appendChild(row);
-  f.appendChild(el('div','hint', V2() ? '안식교: 매주 토요일(휴일이어도) 07:30~14:30 CCTV 열외, 토요일 위병조장·배식조 제외.'
-                                      : '안식교: 매주 토요일(휴일이어도) 07:30~14:30 CCTV 열외 및 토요일 밥교대 제외.'));
-  if(V2()){
-    f.appendChild(el('div','hint','배식조: 켠 사람 중 매일 2명(평일 / 토 / 일·휴일 분리 집계). 당일 CCTV 전체 열외·전날 야간 제외, 근무시간(토 2h, 그 외 3h)은 평균에 포함. 상황병은 근무 당일·다음날 배식조에서 빠집니다.'));
-    f.appendChild(el('div','hint','일반병은 자동으로 위병조장 대상입니다(상황병·운항병·신병 제외).'));
-    if(isNavigator(w)) f.appendChild(el('div','hint','운항병(1명): 평일 주간은 고정칸만([기본 설정]의 운항병 고정 시간), 야간은 금·토 중 주 1회, 위병조장 제외, 배식조는 주말·휴일만. 개인정비 칸·저녁·주말·휴일 주간은 다른 사람과 같이 섭니다.'));
-  }else{
-  f.appendChild(el('div','hint','추가배식조: 설정 인원 중 평일 1명 순번 배정(배정률 낮은 순 → 장기 미편성 순). 당일 CCTV 전 시간대 및 전일 야간 열외, 근무일수 산정 제외.'));
-  // 기존 누적시간
-  const inB=el('input'); inB.type='number'; inB.step='0.5'; inB.value=w.baseHours;
-  inB.addEventListener('change',()=>{w.baseHours=Number(inB.value)||0;save();renderPeople();toast('저장됨');});
-  field('기존 누적시간(h)', inB);
-  }
+  f.appendChild(el('div','hint','안식교: 매주 토요일(휴일이어도) 07:30~14:30 CCTV 열외, 토요일 밥교대·배식조 제외.'));
+  f.appendChild(el('div','hint','배식조: [배식조 가능] 인원 중 매일 2명 자동 편성(평일 / 토 / 일·휴일 3구분 배정률). 당일 CCTV·순찰·밥교대 열외, 전날 야간 제외, 근무시간(토 2h·그 외 3h) 및 분모 산입. 운항병은 주말·휴일만 대상.'));
+  if(isNavigator(w)) f.appendChild(el('div','hint','운항병(1명, 일반병 쪽): 평일 주간은 고정 슬롯만, 금·토 야간 주 1회, 주말·휴일은 일반 배정 및 배식조 대상, 밥교대 제외.'));
   // 입대일 — 전역일(18개월 - 1일)과 구성원 [전역] 탭의 복무율 표시용
   const inE=el('input'); inE.type='date'; inE.value=w.enlistDate||'';
   inE.addEventListener('change',()=>{w.enlistDate=inE.value||null;save();renderPeople();toast('저장됨');});
@@ -4299,12 +4213,12 @@ $('#pAdd').addEventListener('click',()=>{
   const name=$('#pName').value.trim(); if(!name){alert('근무자 성명을 입력하십시오.');return;}
   const role=$('#pRole').value;
   const w=normWorker({
-    name, canMeal:$('#pMeal').checked, baseHours:Number($('#pBase').value)||0, active:true,
+    name, canMeal:$('#pMeal').checked, baseHours:0, active:true,
     createdAt:new Date().toISOString()
   }, DB.workers.length);
-  if(!applyRole(w, role)) return;   // 운항병 중복 시 추가 취소
+  if(!applyRole(w, role, true)) return;   // 운항병 중복 시 추가 취소
   DB.workers.push(w);
-  $('#pName').value=''; $('#pBase').value='0';
+  $('#pName').value='';
   closeSheet('pSheet');
   save(); refreshAll();
 });
@@ -4324,9 +4238,6 @@ function renderNavSlotChecks(){
   });
 }
 function renderSettings(){
-  { const c=v2cfg(); $('#sGapA').value=c.gapA; $('#sGapB').value=c.gapB; $('#sGapH').value=c.gapH; $('#sGapAny').value=c.gapAny;
-    if(!$('#v2Date').value){ const L=latestSchedDate(), t=todayStr(), n=L?addDays(L,1):t; $('#v2Date').value = n>t ? n : t; }
-    $('#v2On').textContent = c.since ? '✓ 새 근무 체계 적용 중 — '+c.since+' 근무표부터. 카운트는 이 날짜부터 셉니다.' : ''; }
   $('#sPatrol').value=DB.settings.patrolBonus;
   $('#s1430').checked=DB.settings.enable1430OnHoliday;
   renderNavSlotChecks();
@@ -4341,8 +4252,6 @@ $('#sSave').addEventListener('click',()=>{
   DB.settings.patrolBonus=Number($('#sPatrol').value)||0;
   DB.settings.enable1430OnHoliday=$('#s1430').checked;
   $$('#wGrid input').forEach(inp=>{ DB.settings.weights[inp.dataset.w]=Number(inp.value)||0; });
-  if(V2()){ const n=id=>Math.max(0, Math.round(Number($(id).value)||0));
-    DB.settings.v2=Object.assign(v2cfg(), {gapA:n('#sGapA'), gapB:n('#sGapB'), gapH:n('#sGapH'), gapAny:n('#sGapAny')}); }
   // 운항병 고정 슬롯 (DAY_SLOTS 순서 유지)
   const readSlots=boxId=> DAY_SLOTS.filter(sl=> $$('#'+boxId+' input').some(c=>c.value===sl&&c.checked));
   DB.settings.navFixed={ weekday:readSlots('navWeekdaySlots'), friday:readSlots('navFridaySlots') };
@@ -4402,6 +4311,7 @@ $('#bCsvAll').addEventListener('click',()=>{
     DAY_SLOTS.forEach(sl=>rows.push([ds,w,sl,nameOf((s.assign&&s.assign[sl])||(s.fixed&&s.fixed[sl])),'주간']));
     EVENING.forEach(sl=>rows.push([ds,w,sl,nameOf(s.fixed&&s.fixed[sl]),s.v2?'저녁':'고정']));
     if(s.v2){ rows.push([ds,w,'',nameOf(s.situationId),'상황병']); gateList(s.gate).forEach(([k,l,id])=>rows.push([ds,w,'',nameOf(id),l])); (s.messIds||[]).forEach(id=>rows.push([ds,w,'',nameOf(id),'배식조'])); }
+    else { schedMessIds(s).forEach(id=>rows.push([ds,w,'',nameOf(id),'배식조'])); }
     rows.push([ds,w,'17:00',nameOf(s.patrolExtra),'추가순찰']);
     NIGHT_BUNCHO.forEach(b=>rows.push([ds,w,b.slots.join('+'),nameOf(s.night&&s.night[b.id]),b.id+'번초']));
   });
@@ -5015,16 +4925,11 @@ function renderMineRange(w, from, to, past){
 /* 통계 — 최근 4주/전체 기간. 분자·분모를 그 기간 근무표로 함께 계산(공정성 탭과 같은 기준) */
 function renderMineStats(w){
   const box=el('div');
-  if(V2()) box.appendChild(el('div','mstat-why','<b>배정 원칙</b><ul>'
-    +'<li>상황병: 전날 야간·당일·다음날 CCTV 면제</li>'
-    +'<li>위병조장(일반병)·배식조: 배정률 낮은 순 → 오래 안 선 순</li>'
-    +'<li>개인정비시간 칸(평일 17:30~19:30, 금 16:30~): 대상일당 개인정비 CCTV 시간 적은 순 (상황병 제외, 위병조장A 날은 월~목 1h·금 1.5h, 배식조 날은 1h 침해로 계산)</li>'
-    +'<li>나머지 시간대: 하루 1칸씩 먼저, 이후 시간대·야간 배정률과 평균시간 낮은 순 (06:30은 순번제)</li>'
-    +'<li>각 칸을 누르면 배정 이유를 볼 수 있습니다</li></ul>'));
-  else box.appendChild(el('div','mstat-why','<b>배정 원칙</b><ul>'
-    +'<li>당직·상황병·18:30~21:30 등: 역할 및 임무에 따라 고정 편성</li>'
+  box.appendChild(el('div','mstat-why','<b>배정 원칙</b><ul>'
+    +'<li>당직·상황병·17:30~21:30 등: 역할 및 임무에 따라 고정 편성</li>'
+    +'<li>밥교대(7일 텀)·배식조(매일 2명, 평일/토/일·휴일 분리): 배정률 낮은 순 자동 편성</li>'
     +'<li>06:30: 배정률 낮은 인원 우선 순번제 편성</li>'
-    +'<li>기타 시간대: 일일 근무 횟수 균등 분배 후 시간대·야간·밥교대·순찰 배정률 및 일평균 근무시간 낮은 순 편성</li>'
+    +'<li>기타 시간대: 평일·주말 분리 집계, 일일 근무 횟수 균등 분배 후 시간대·야간·순찰 배정률 및 일평균 근무시간 낮은 순 편성</li>'
     +'<li>개별 근무 항목 선택 시 세부 배정 사유 확인 가능</li></ul>'));
   const seg=el('div','seg'); seg.setAttribute('role','tablist');
   [['4w','최근 4주'],['all','전체 기간']].forEach(([k,t])=>{ const b=el('button',MINE.period===k?'on':'',t); b.type='button'; b.setAttribute('aria-selected',MINE.period===k?'true':'false');
@@ -5032,29 +4937,29 @@ function renderMineStats(w){
   box.appendChild(seg);
   const today=todayStr();
   const range = MINE.period==='4w' ? {from:addDays(today,-27), to:today} : null;
-  if(V2()){   // 평일 / 주말·휴일은 따로 센다
+  { // 평일 / 주말·휴일은 따로 센다
     const sg=el('div','seg'); sg.style.marginTop='6px';
     [['wd','평일'],['we','주말·휴일']].forEach(([k,t])=>{ const b=el('button',(MINE.dtype||'wd')===k?'on':'',t); b.type='button';
       b.addEventListener('click',()=>{ MINE.dtype=k; const d=b.closest('.mine-db'); d.innerHTML=''; d.appendChild(renderMineStats(w)); }); sg.appendChild(b); });
     box.appendChild(sg);
   }
-  const mty = V2() ? (MINE.dtype||'wd') : '';
+  const mty = MINE.dtype||'wd';
   const dates=statDates(mty).filter(d=>!range || (d>=range.from && d<=range.to)).sort();
-  const st = V2() ? v2ViewStats(range, mty) : buildStats(null, range), r=st[w.id];
+  const st = viewStats(range, mty), r=st[w.id];
   const minD=minDaysFor(dates.length);
   const pool=activeWorkers().filter(x=>inAvgPool(x, st, minD));
   const rangeTxt = dates.length ? calMd(range?range.from:dates[0])+' ~ '+calMd(range?range.to:dates[dates.length-1])+' (근무표 '+dates.length+'일분)' : '근무표 없음';
-  box.appendChild(el('p','smallnote','비교 기간: '+esc(rangeTxt)+' · 비교군: 신병·운항병 제외 활성 인원 중 해당 기간 근무일수 '+minD+'일 이상인 '+pool.length+'명 · 산출: 개인별 근무표 포함 일수(분모) 대비 배정 횟수(분자) — [카운트 › 공정성] 기준 동일'));
+  box.appendChild(el('p','smallnote','비교 기간: '+esc(rangeTxt)+' · 비교군: 신병·말년·운항병 제외 활성 인원 중 해당 기간 근무일수 '+minD+'일 이상인 '+pool.length+'명 · 산출: 개인별 근무표 포함 일수(분모) 대비 배정 횟수(분자) — [카운트 › 공정성] 기준 동일'));
   if(!r || !r.denom){ box.appendChild(el('div','mnone','해당 기간 내 포함된 근무표가 없어 집계할 수 없습니다.')); return box; }
   box.appendChild(el('div','mstat-sum','근무표 포함 일수 <b>'+r.denom+'일</b> · 집계 근무시간 <b>'+r.hours.toFixed(1)+'h</b> · 일평균 <b>'+avgHours(r).toFixed(2)+'h</b>'
-    +'<span class="muted"> (07:30·17:30 순찰 가중치 포함'+(V2()?', 야간 번초 2h, 위병조장·배식조 시간 포함':'')+')</span>'));
+    +'<span class="muted"> (순찰 가중치, 야간 번초 2h, 밥교대 5/4.5/2h, 배식조 토 2h·그 외 3h 포함)</span>'));
   if(!isFairW(w)) box.appendChild(el('p','smallnote', esc(roleLabel(w))+' 직책은 배정 규칙 상이로 부대 평균 산출에서 제외됩니다.'));
   else if(!inAvgPool(w, st, minD)) box.appendChild(el('p','smallnote','해당 기간 근무일수가 '+r.denom+'일로 최소 기준('+minD+'일) 미달하여 부대 평균 산출에서 제외되었습니다. 개인 수치는 정상 표시됩니다.'));
   const guard=f=> x=> (st[x.id] && st[x.id].denom>0) ? f(x) : null;
   fairMetrics(st).forEach(([label,unit,dec,f0])=>{
     const f=guard(f0);
     if(label.startsWith('밥교대') && !w.canMeal && !r.mealNum) return;
-    if(/^(위병조장|배식조|개인정비)/.test(label) && f(w)==null) return;   // 대상이 아닌 지표는 숨긴다
+    if(label==='배식조' && f(w)==null) return;   // 대상이 아닌 지표는 숨긴다
     const mine=f(w), vals=pool.map(f).filter(x=>x!=null), others=pool.filter(x=>x.id!==w.id).map(f).filter(x=>x!=null);
     const fmt=x=> dec? x.toFixed(dec) : String(Math.round(x));
     const card=el('div','strip cmp');
@@ -5286,9 +5191,10 @@ function renderMore(){
   $('#mAcctSub').textContent = ro?'열람 전용 · 내 근무·계정': logged?'동기화 연결됨 · 저장 시 자동 업로드': guest?'구성원 로그인 · 가입':'이 기기에만 저장 중 · 눌러서 로그인';
   $('#mAcctSub').classList.toggle('cta', !ro && !logged);
   const sy=$('#mSync'); sy.textContent = ro?'열람 전용': logged?'연결됨':'미연결'; sy.className='mv'+(logged||ro?' okv':'');
-  const st=buildStats(null,null);
-  const fair=activeWorkers().filter(w=>inAvgPool(w, st, minDaysFor(statDates().length))).map(w=>avgHours(st[w.id]));
-  $('#mCount').textContent = statDates().length ? '평균시간 CV '+(cv(fair)*100).toFixed(1)+'%' : '';
+  const st=buildStats(null,null,false,'wd');
+  const wdN=statDates('wd').length;
+  const fair=activeWorkers().filter(w=>inAvgPool(w, st, minDaysFor(wdN))).map(w=>avgHours(st[w.id]));
+  $('#mCount').textContent = wdN ? '평일 평균시간 CV '+(cv(fair)*100).toFixed(1)+'%' : '';
   const act=DB.workers.filter(w=>w.active).length;
   $('#mPeople').textContent='활성 '+act+(DB.workers.length>act?' · 보관 '+(DB.workers.length-act):'');
   const bk=$('#mBackup');
@@ -5299,179 +5205,8 @@ function renderMore(){
   }
   $$('#mTheme button').forEach(b=>b.classList.toggle('on', b.dataset.t===themePref()));
 }
-/* ============================================================
-   새 근무 체계(v2) 전용 화면 — 생성 탭 · 카운트 · 전환
-   ============================================================ */
-/* ----- 생성 탭 ----- */
-let genOut=new Set();   // 당일 외출자(평일)
-function fillAuto(sel, list, cur){
-  if(cur && !list.some(w=>w.id===cur) && W(cur)) list=list.concat([W(cur)]);
-  fillSelect(sel, list, {blank:'⚙ 자동', selected:cur||null});
-}
-function refreshGenSelectors2(){
-  GEN.dirty=false; { const n=$('#gStale'); if(n) n.style.display='none'; }
-  const ds=$('#gDate').value||todayStr(); $('#gDate').value=ds;
-  const nds=addDays(ds,1), prev=DB.schedules[addDays(ds,-1)];
-  const ex = DB.schedules[ds] && DB.schedules[ds].v2 ? DB.schedules[ds] : null;
-  const pb=prebookOn(ds), sitOf=arr=>{ const e=arr.find(p=>p.kind==='situation'); return e?e.wid:null; };
-  fillSelect($('#g2Sit'), sitList(), {selected: ex?ex.situationId:(sitOf(pb)||(prev?prev.nextSituationId:null))});
-  fillSelect($('#g2NextSit'), sitList(), {selected: ex?ex.nextSituationId:sitOf(prebookOn(nds))});
-  fillPrevSelect($('#g2PrevSit'), sitList(), prev?prev.situationId:(ex?ex.prevSituationId:null), !prev);
-  { const dOf=arr=>{ const e=arr.find(p=>p.kind==='sitday'); return e?e.wid:null; };
-    fillSelect($('#g2DaySit'), sitList(), {selected: ex?ex.daySitId:(dOf(pb)||(prev&&prev.v2?prev.nextDaySitId:null))});
-    fillSelect($('#g2NextDaySit'), sitList(), {selected: ex?ex.nextDaySitId:dOf(prebookOn(nds))}); }
-  // 휴무일 체크를 먼저 — 위병조장 칸(평일 2명 / 휴일 1명)과 유조차 열외가 이 값을 따른다
-  $('#gHoliday').checked = ex?ex.workHoliday : (prev&&prev.nextWorkHoliday) || dayGroup(ds,false)==='weekend' || isHolidayDate(ds);
-  $('#gNextHoliday').checked = ex?!!ex.nextWorkHoliday : dayGroup(nds,false)==='weekend' || isHolidayDate(nds);
-  // 위병조장·배식조 — 당일은 전날 표에서 정해진 사람(없으면 자동), 다음날은 자동
-  const act=activeWorkers(), gen=act.filter(isGeneralW), ml=act.filter(w=>w.canXmess).concat(act.filter(w=>!w.canXmess));
-  const pv2 = prev && prev.v2 ? prev : null;
-  const g = ex ? ex.gate : (pv2 ? pv2.nextGate : {}), ng = ex ? ex.nextGate : {};
-  const m = ex ? ex.messIds : (pv2 ? pv2.nextMessIds : []), nm = ex ? ex.nextMessIds : [];
-  fillAuto($('#g2GA'), gen, g.A||g.H); fillAuto($('#g2GB'), gen, g.B);
-  fillAuto($('#g2NGA'), gen, ng.A||ng.H); fillAuto($('#g2NGB'), gen, ng.B);
-  fillAuto($('#g2M0'), ml, m[0]); fillAuto($('#g2M1'), ml, m[1]);
-  fillAuto($('#g2NM0'), ml, nm[0]); fillAuto($('#g2NM1'), ml, nm[1]);
-  // 열외 — 기존 표가 있으면 그 표, 없으면 사전등록(휴가 복귀일은 주간만 열외)
-  setGenExFrom(ex ? ex : {
-    dayEx:  pb.filter(p=> p.kind==='exday'  || (p.kind==='vacation' && ds===p.end)).map(p=>p.wid),
-    bothEx: pb.filter(p=> p.kind==='exboth' || (p.kind==='vacation' && ds<p.end)).map(p=>p.wid)
-  }, ds);
-  genOut=new Set(ex ? (ex.outing||[]) : []);
-  // 저장된 표의 외출 칸은 시간대 열외에 합쳐져 있다 — 외출 체크로 되돌려 보여 준다
-  genOut.forEach(id=>{ const set=genEx.units[id]; if(set && !genEx.omit.has(id)){ outingSlots(ds).forEach(u=>set.delete(u)); if(!set.size) delete genEx.units[id]; } });
-  if(!ex){
-    const role=new Set([$('#g2Sit').value, $('#g2NextSit').value, $('#g2DaySit').value, prev?prev.situationId:$('#g2PrevSit').value].filter(Boolean));
-    pb.filter(p=> p.kind==='fueltruck'||p.kind==='fuelsub').forEach(p=>{
-      if(role.has(p.wid)) return;
-      const fi = p.kind==='fueltruck' ? fuelExInfo(ds) : null;
-      if(fi && fi.wid===p.wid) exMarkFuel(fi); else exMarkFull(p.wid, true);
-    });
-  }
-  renderExChips(); renderFuelNotice(ds); renderCtrlNotice();
-  const pv=$('#gPrevView'); pv.innerHTML='';
-  if(prev){
-    pv.appendChild(el('span','pill', prev.v2 ? '전일 근무표에서 자동 연계' : '전일 근무표(구 방식) — 야간자·당직·상황병만 이어받음'));
-    if(prev.night){ const ids=Object.values(prev.night).filter(Boolean).map(nameOf); if(ids.length) pv.appendChild(el('span','pill','전일 야간 · '+esc(ids.join(', ')))); }
-  }else pv.innerHTML='<span class="muted">전일 근무표 없음: 전날 상황병을 직접 고르세요 (전날 야간자 제외 미적용)</span>';
-  if(!$('#bgStart').value){ const L=latestSchedDate(); const s0=L?addDays(L,1):todayStr(); $('#bgStart').value=s0; $('#bgEnd').value=addDays(s0,6); }
-  previewGen();
-}
-function renderOutChips(){
-  const box=$('#gOutChips'); if(!box) return; box.innerHTML='';
-  if($('#gHoliday').checked){ box.appendChild(el('span','muted','휴무일에는 외출 체크를 쓰지 않습니다.')); return; }
-  activeWorkers().forEach(w=>{
-    const c=el('div','chip'+(genOut.has(w.id)?' on':'')); c.appendChild(el('span',null,esc(w.name)));
-    c.addEventListener('click',()=>{ if(genOut.has(w.id)) genOut.delete(w.id); else genOut.add(w.id); genTouch(); previewGen(); });
-    box.appendChild(c);
-  });
-}
-/* 휴일이면 위병조장은 1명(A 칸) — B 칸은 잠근다 */
-function syncGateCells(){
-  const h=$('#gHoliday').checked, nh=$('#gNextHoliday').checked;
-  // '·휴일' 표시는 오늘이나 다음날이 휴일일 때만(휴일엔 상황병·위병조장 1명이 이 줄에 들어간다)
-  document.querySelectorAll('#gMx2 .holtag').forEach(x=>{ x.style.display = (h||nh) ? '' : 'none'; });
-  [['#g2GB',h],['#g2NGB',nh],['#g2DaySit',h],['#g2NextDaySit',nh]].forEach(([id,off])=>{ const x=$(id); x.disabled=off; if(off) x.value=''; });   // 휴일: 주간 상황병 없음
-}
-function gen2Input(){
-  const ds=$('#gDate').value, hol=$('#gHoliday').checked, nh=$('#gNextHoliday').checked;
-  const gate={}, nextGate={}, put=(o,k,id)=>{ const v=$(id).value; if(v) o[k]=v; };
-  if(hol) put(gate,'H','#g2GA'); else { put(gate,'A','#g2GA'); put(gate,'B','#g2GB'); }
-  if(nh) put(nextGate,'H','#g2NGA'); else { put(nextGate,'A','#g2NGA'); put(nextGate,'B','#g2NGB'); }
-  return {date:ds, workHoliday:hol, nextWorkHoliday:nh,
-    situationId:$('#g2Sit').value||null, nextSituationId:$('#g2NextSit').value||null, prevSituationId:$('#g2PrevSit').value||null,
-    daySitId: hol ? null : ($('#g2DaySit').value||null), nextDaySitId: nh ? null : ($('#g2NextDaySit').value||null),
-    gate, nextGate, messIds:[$('#g2M0').value, $('#g2M1').value].filter(Boolean), nextMessIds:[$('#g2NM0').value, $('#g2NM1').value].filter(Boolean),
-    outing: hol ? [] : [...genOut], ...genExPayload()};
-}
-function previewGen2(){
-  syncGateCells(); syncMatrixCells();
-  ['#g2GB','#g2NGB','#g2DaySit','#g2NextDaySit'].forEach(id=>{ const x=$(id), b=x.nextElementSibling; if(x.disabled && b){ b.textContent='—'; b.classList.add('none'); b.classList.remove('auto'); } });
-  renderOutChips();
-  const box=$('#gPreview'); if(!box) return;
-  const ds=$('#gDate').value; if(!ds){ box.innerHTML=''; return; }
-  const inp=gen2Input(); box.innerHTML='';
-  box.appendChild(el('div','pl','미리보기'));
-  const g1=el('div','ln');
-  g1.appendChild(el('span','k','적용 그룹'));
-  g1.appendChild(el('span','pill', DAYGROUP_KR[dayGroup(ds,inp.workHoliday)]+' · '+ds+'('+DOW_KR[dow(ds)]+')'));
-  g1.appendChild(el('span','pill','야간그룹 '+(nightGroup(ds,inp.nextWorkHoliday)==='holiday'?'휴일전야':'평일전야')));
-  g1.appendChild(el('span','pill','위병조장 '+(inp.workHoliday?'1명(휴일)':'A·B')));
-  const hn=holidayName(ds), hnN=holidayName(addDays(ds,1));
-  if(hn) g1.appendChild(el('span','pill','휴무일 · '+esc(hn)));
-  if(hn && !inp.workHoliday) g1.appendChild(el('span','miss','지정 휴무일이나 직장 휴무일 설정이 비활성화됨'));
-  if(hnN && !inp.nextWorkHoliday) g1.appendChild(el('span','miss','익일('+esc(hnN)+') 휴무일이나 다음날 휴무일 설정이 비활성화됨'));
-  box.appendChild(g1);
-  const pbs=prebookOn(ds).filter(p=>p.kind!=='duty' && p.kind!=='mess');
-  if(pbs.length){
-    const lp=el('div','ln'); lp.appendChild(el('span','k','사전등록'));
-    pbs.forEach(p=>{ const ret = p.kind==='vacation' && ds===p.end && p.end!==p.start;
-      lp.appendChild(el('span','pill', esc((ret?'휴가 복귀일(주간만 열외)':PREBOOK_KR[p.kind])+' · '+nameOf(p.wid)))); });
-    box.appendChild(lp);
-  }
-  const line=(k, items, note)=>{ const l=el('div','ln'); l.appendChild(el('span','k',k));
-    items.forEach(([lab,id])=> l.appendChild(el('span', id?'pill':'miss', esc((lab?lab+' ':'')+(id?nameOf(id):'미배정')))));
-    if(note) l.appendChild(el('span','muted',note)); box.appendChild(l); };
-  if(ds===addDays(v2cfg().since,-1)){ line('전환 전날', [], '구 방식(당직하사·상황병·밥교대)으로 만들되 17:30·18:30·19:30은 새 체계처럼 일반 배정합니다(새 체계 상황병 제외). 역할·열외는 전날 근무표와 일정에서 자동으로 가져오며, 위 역할 표는 쓰지 않습니다. 전환일의 주간·야간 상황병 예약은 오늘 야간에서 빠집니다.'); return; }
-  if(ds<v2cfg().since){ line('생성 불가', [], '전환일('+v2cfg().since+') 전전날 이전은 새로 생성할 수 없습니다.'); return; }
-  let s; try{ s=generateDay2(inp); }catch(e){ console.warn(e); line('미리보기', [], '계산하지 못했습니다.'); return; }   // DB는 바꾸지 않는다
-  const gl=g=>gateList(g).map(([k,l,id])=>[k==='H'?'':k, id]), ml=a=>[0,1].map(i=>['', a[i]||null]);
-  line('당일 위병조장', gl(s.gate)); line('당일 배식조', ml(s.messIds));
-  line('다음날 위병조장', gl(s.nextGate), '(예상 순번 · 오늘 야간 제외)'); line('다음날 배식조', ml(s.nextMessIds));
-  if(s.outing.length) line('외출', s.outing.map(id=>['',id]));
-  const need=el('div','ln'); need.appendChild(el('span','k','예상 결과'));
-  if(!s.warnings.length) need.appendChild(el('span','pill','전 칸 배정 가능'));
-  else s.warnings.forEach(w=>need.appendChild(el('span','miss',esc(w))));
-  box.appendChild(need);
-}
 
-/* ----- 카운트 ----- */
-function countRows2(st){
-  const rows=[['근무자','구분','분모','누적시간','평균시간','개인정비h/일','개인정비h','개인정비_대상일','월화목%','수%','금%','토일%','야간%','번초1','번초2','번초3','번초4',
-               '위병A','위병A_분모','위병B','위병B_분모','위병주말','위병주말_분모','배식_평일','배식_평일_분모','배식_토','배식_토_분모','배식_일휴일','배식_일휴일_분모','순찰']];
-  countWs(st).forEach(w=>{ const r=st[w.id], g=r.gate;
-    rows.push([w.name, roleLabel(w), r.denom, r.hours.toFixed(1), avgHours(r).toFixed(2), r.pDen?(r.pHours/r.pDen).toFixed(3):'', r.pHours, r.pDen,
-      pct(r.groupNum.mtth,r.groupDen.mtth),pct(r.groupNum.wed,r.groupDen.wed),pct(r.groupNum.fri,r.groupDen.fri),pct(r.groupNum.weekend,r.groupDen.weekend),
-      pct(r.nightNum,r.nightDen), r.bunchoNum[1],r.bunchoNum[2],r.bunchoNum[3],r.bunchoNum[4],
-      g.A.num,g.A.den,g.B.num,g.B.den,g.H.num,g.H.den, r.messNum.weekday,r.messDen.weekday,r.messNum.sat,r.messDen.sat,r.messNum.sun,r.messDen.sun, r.patrolNum]); });
-  return rows;
-}
-function renderCountTable2(t, ws, st){
-  const head=el('tr');
-  ['근무자','구분','분모','누적h','평균h','개인정비h/일','월화목','수','금','토일','야간율','번초1~4','위병A','위병B','위병 주말','배식 평일','배식 토','배식 일·휴일','순찰']
-    .forEach(h=> head.appendChild(el('th',/h|율|분모/.test(h)?'num':'',h)));
-  t.appendChild(head);
-  ws.sort((a,b)=>avgHours(st[b.id])-avgHours(st[a.id]));
-  const maxAvg=ws.reduce((m,w)=>Math.max(m,avgHours(st[w.id])),0), maxP=ws.reduce((m,w)=>Math.max(m, st[w.id].pDen?st[w.id].pHours/st[w.id].pDen:0),0);
-  ws.forEach(w=>{
-    const r=st[w.id], tr=el('tr'), g=r.gate, gen=isGeneralW(w);
-    if(!w.active) tr.className='inactive-row';
-    const gc=q=> (gen||q.num) ? q.num+' ('+pct(q.num,q.den)+')' : '—';
-    const mt=r.messNum.weekday+r.messNum.sat+r.messNum.sun, p=r.pDen?r.pHours/r.pDen:0;
-    tr.appendChild(el('td','', esc(w.name)));
-    tr.appendChild(el('td','', esc(roleLabel(w))+(w.canXmess?'':' ·배식X')));
-    tr.appendChild(el('td','num', r.denom));
-    tr.appendChild(el('td','num', r.hours.toFixed(1)));
-    tr.appendChild(barCell(avgHours(r).toFixed(2), maxAvg>0?avgHours(r)/maxAvg:0));
-    tr.appendChild(r.pDen ? barCell(p.toFixed(2), maxP>0?p/maxP:0) : el('td','num','–'));
-    ['mtth','wed','fri','weekend'].forEach(k=> tr.appendChild(el('td','num', pct(r.groupNum[k],r.groupDen[k]))));
-    tr.appendChild(barCell(pct(r.nightNum,r.nightDen), rate(r.nightNum,r.nightDen)));
-    tr.appendChild(el('td','num', [1,2,3,4].map(b=>r.bunchoNum[b]).join('/')));
-    tr.appendChild(el('td','num', gc(g.A))); tr.appendChild(el('td','num', gc(g.B))); tr.appendChild(el('td','num', gc(g.H)));
-    // 배식조도 위병조장처럼 배정률로 뽑으므로 횟수(배정률)로 보여 준다 — 평일 / 토 / 일·휴일 따로
-    ['weekday','sat','sun'].forEach(k=> tr.appendChild(el('td','num', (w.canXmess||mt) ? r.messNum[k]+' ('+pct(r.messNum[k],r.messDen[k])+')' : '—')));
-    tr.appendChild(el('td','num', r.patrolNum+' ('+pct(r.patrolNum,r.patrolDen)+')'));
-    t.appendChild(tr);
-  });
-}
-function renderGateRates(st){
-  const opts=[['A','위병조장A'],['B','위병조장B'],['H','주말·휴일']];
-  if(!opts.some(o=>o[0]===cSub.gate)) cSub.gate='A';
-  subChips($('#cMealSub'), opts, cSub.gate, v=>{ cSub.gate=v; renderGateRates(countStats()); });
-  const k=cSub.gate, G=w=>st[w.id].gate;
-  const ws=countWs(st).filter(w=> isGeneralW(w) || ['A','B','H'].some(x=>G(w)[x].num>0));
-  renderRank($('#cMeal'), ws, w=>G(w)[k].num, w=>G(w)[k].den, opts.find(o=>o[0]===k)[1]);
-}
+/* ----- 배식조 3구분 배정률 ----- */
 function renderMessRates(st){
   const opts=[['weekday','평일'],['sat','토요일'],['sun','일요일·휴일'],['total','합계']];
   subChips($('#cMessSub'), opts, cSub.mess, v=>{ cSub.mess=v; renderMessRates(countStats()); });
@@ -5479,134 +5214,14 @@ function renderMessRates(st){
   const ws=countWs(st).filter(w=> w.canXmess || sum(R(w).messNum)>0);
   renderRank($('#cMess'), ws, k==='total'?w=>sum(R(w).messNum):w=>R(w).messNum[k], k==='total'?w=>sum(R(w).messDen):w=>R(w).messDen[k], '배식조 '+opts.find(o=>o[0]===k)[1]);
 }
-function renderPtimeRates(st){
-  renderRank($('#cPtime'), countWs(st).filter(w=>st[w.id].pDen>0 && !isSituationW(w)), w=>st[w.id].pHours, w=>st[w.id].pDen, '개인정비시간 CCTV', true);
-}
-$('#cPtimeCsv').addEventListener('click',()=>{
-  const st=countStats(), rows=[['이름','개인정비_시간','대상일','시간/일','17:30','18:30','19:30','16:30(금)']];
-  countWs(st).forEach(w=>{ const r=st[w.id]; rows.push([w.name, r.pHours, r.pDen, r.pDen?(r.pHours/r.pDen).toFixed(3):'', r.pSlot['17:30']||0, r.pSlot['18:30']||0, r.pSlot['19:30']||0, r.pSlot['16:30']||0]); });
-  downloadCsv(countCsvName('개인정비시간'),rows);
-});
 $('#cMessCsv').addEventListener('click',()=>{
   const st=countStats(), rows=[['이름','평일_횟수','평일_분모','토_횟수','토_분모','일휴일_횟수','일휴일_분모']];
-  countWs(st).filter(w=>w.canXmess).forEach(w=>{ const r=st[w.id]; rows.push([w.name, r.messNum.weekday, r.messDen.weekday, r.messNum.sat, r.messDen.sat, r.messNum.sun, r.messDen.sun]); });
+  countWs(st).filter(w=>w.canXmess || (st[w.id].messNum.weekday+st[w.id].messNum.sat+st[w.id].messNum.sun)>0).forEach(w=>{ const r=st[w.id]; rows.push([w.name, r.messNum.weekday, r.messDen.weekday, r.messNum.sat, r.messDen.sat, r.messNum.sun, r.messDen.sun]); });
   downloadCsv(countCsvName('배식조배정률'),rows);
 });
 
-/* ----- 새 근무 체계로 전환 (기본 설정 맨 아래 빨간 버튼) ----- */
-$('#v2Switch').addEventListener('click',()=>{
-  if(V2()) return;
-  const ds=$('#v2Date').value, box=$('#v2Status');
-  if(!ds){ box.innerHTML='<div class="err">전환일을 고르세요.</div>'; return; }
-  const later=Object.keys(DB.schedules).filter(d=>d>=ds).sort();
-  const msg='['+ds+' ('+DOW_KR[dow(ds)]+')] 근무표부터 새 체계로 전환합니다.\n\n'
-    +'· 당직하사·고정 CCTV·운항병·밥교대·주 단위 배식조를 없앱니다.\n'
-    +'· 카운트는 전환일부터 새로 셉니다(이전 표는 보관).\n'
-    +'· 말년은 일반병이 되고 운항병 지정은 풀립니다.\n'
-    +(later.length ? '· 전환일 이후 기존 근무표 '+later.length+'일분('+later[0]+(later.length>1?' ~ '+later[later.length-1]:'')+')은 지워집니다. 새 방식으로 다시 만드세요.\n' : '')
-    +'\n전환 직전 데이터를 백업 파일로 저장합니다. 되돌리려면 그 파일을 불러오면 됩니다.\n전환할까요?';
-  if(!confirm(msg)) return;
-  if(prompt('확인을 위해 "전환"을 입력하세요.')!=='전환'){ box.innerHTML='<div class="warn">전환을 취소했습니다.</div>'; return; }
-  // 전환 직전 상태 보관 — 파일 + (관리자 로그인 시) 서버 백업
-  downloadBlob('cctv_roster_before_switch_'+todayStr()+'.json', JSON.stringify(DB,null,2), 'application/json');
-  box.innerHTML='';
-  serverBackup('새 근무 체계 전환 전 백업', box);
-  later.forEach(d=>{ delete DB.schedules[d]; });
-  DB.prebook=(DB.prebook||[]).filter(p=> !((p.kind==='duty'||p.kind==='mess') && p.end>=ds));   // 없어지는 종류의 앞으로 일정
-  switchToV2(ds);
-  vDraft=null; vMode='view';
-  save(); $('#gDate').value=ds; GEN.dirty=false; refreshAll(); refreshGenSelectors();
-  box.appendChild(el('div','ok','✓ 새 근무 체계로 전환했습니다('+esc(ds)+'부터). 이어서 상황병 · 운항병 · 신병 · 배식조 가능 인원을 차례로 설정하세요.'));
-  openV2Setup();
-});
-
-/* ----- 새 근무 체계 초기 설정 (전환 직후 자동, 이후 [기본 설정]에서 다시 열 수 있음) -----
-   상황병 → 운항병 → 신병 → 배식조 가능 → 확인. 마지막 [적용] 전까지는 아무것도 바꾸지 않는다. 나머지는 모두 일반병. */
-const SETUP={step:0, sit:new Set(), nav:new Set(), rec:new Set(), mess:new Set()};
-const SETUP_STEPS=[
-  {key:'sit', title:'상황병 지정', desc:'상황병을 모두 고르세요. 상황병은 위병조장과 개인정비 칸에 들어가지 않고, 근무 전날 야간과 당일·다음날 CCTV가 면제됩니다.'},
-  {key:'nav', title:'운항병 지정', desc:'운항병 1명을 고르세요(없으면 그대로 [다음]). 운항병은 위병조장에 들어가지 않고, 평일 주간은 고정칸만, 야간은 금·토 중 주 1회 섭니다.'},
-  {key:'rec', title:'신병 지정', desc:'신병을 고르세요(없으면 그대로 [다음]). 신병은 위병조장에 들어가지 않습니다. 상황병·운항병·신병이 아닌 사람은 모두 일반병(위병조장 대상)이 됩니다.'},
-  {key:'mess', title:'배식조 가능 인원', desc:'배식조 가능 인원을 모두 고르세요. 이 중 매일 2명이 뽑힙니다(평일 / 토 / 일·휴일 분리 집계). 상황병은 근무 당일·다음날에는 빠집니다.'},
-  {key:'done', title:'확인', desc:''}
-];
-function openV2Setup(){
-  if(!V2()) return;
-  const act=activeWorkers();
-  SETUP.step=0;
-  SETUP.sit=new Set(act.filter(isSituationW).map(w=>w.id));
-  SETUP.nav=new Set(act.filter(w=> isNavigator(w) && !isSituationW(w)).slice(0,1).map(w=>w.id));
-  SETUP.rec=new Set(act.filter(isRecruit).map(w=>w.id));
-  SETUP.mess=new Set(act.filter(w=>w.canXmess).map(w=>w.id));
-  renderV2Setup(); openSheet('v2SetupSheet');
-}
-function renderV2Setup(){
-  const st=SETUP_STEPS[SETUP.step], body=$('#v2SetupBody'), act=activeWorkers(); body.innerHTML='';
-  $('#v2SetupTitle').textContent='새 근무 체계 설정 '+(SETUP.step+1)+'/'+SETUP_STEPS.length+' · '+st.title;
-  $('#v2SetupPrev').disabled = SETUP.step===0;
-  $('#v2SetupNext').textContent = st.key==='done' ? '적용' : '다음';
-  const names=ids=> ids.length ? ids.map(nameOf).map(esc).join(', ') : '<span class="muted">없음</span>';
-  if(st.key!=='done'){
-    body.appendChild(el('p','smallnote',esc(st.desc)));
-    const set=SETUP[st.key];
-    // 운항병 단계는 상황병을, 신병 단계는 상황병·운항병을 뺀 사람 중에서 고른다
-    const taken = id=> SETUP.sit.has(id) || (st.key==='rec' && SETUP.nav.has(id));
-    if(st.key==='nav' || st.key==='rec') [...set].forEach(id=>{ if(taken(id)) set.delete(id); });
-    const list = (st.key==='nav' || st.key==='rec') ? act.filter(w=>!taken(w.id)) : act;
-    const cnt=el('div','hint'); body.appendChild(cnt);
-    const box=el('div','chips'); box.style.margin='10px 0';
-    const upd=()=>{ cnt.textContent='선택 '+list.filter(w=>set.has(w.id)).length+'명 / '+list.length+'명'; };
-    list.forEach(w=>{
-      const c=el('div','chip'+(set.has(w.id)?' on':'')); c.appendChild(el('span',null,esc(w.name)));
-      if(st.key==='mess' && SETUP.sit.has(w.id)) c.appendChild(el('span','rk','상황'));
-      c.addEventListener('click',()=>{
-        if(st.key==='nav'){ const on=set.has(w.id); set.clear(); if(!on) set.add(w.id); box.querySelectorAll('.chip').forEach(x=>x.classList.remove('on')); }   // 운항병은 1명
-        else if(set.has(w.id)) set.delete(w.id); else set.add(w.id);
-        c.classList.toggle('on', set.has(w.id)); upd(); });
-      box.appendChild(c);
-    });
-    body.appendChild(box); upd();
-    if(st.key==='mess'){
-      const row=el('div','flexgap');
-      const all=el('button','btn ghost sm','전체 선택'); all.type='button'; all.addEventListener('click',()=>{ list.forEach(w=>set.add(w.id)); renderV2Setup(); });
-      const none=el('button','btn ghost sm','전체 해제'); none.type='button'; none.addEventListener('click',()=>{ set.clear(); renderV2Setup(); });
-      row.appendChild(all); row.appendChild(none); body.appendChild(row);
-    }
-    return;
-  }
-  const sit=act.filter(w=>SETUP.sit.has(w.id)), nav=act.filter(w=>!SETUP.sit.has(w.id) && SETUP.nav.has(w.id));
-  const rec=act.filter(w=>!SETUP.sit.has(w.id) && !SETUP.nav.has(w.id) && SETUP.rec.has(w.id));
-  const gen=act.filter(w=>!SETUP.sit.has(w.id) && !SETUP.nav.has(w.id) && !SETUP.rec.has(w.id)), mess=act.filter(w=>SETUP.mess.has(w.id));
-  const dl=el('dl','ev-dl');
-  dl.innerHTML='<dt>상황병 '+sit.length+'명</dt><dd>'+names(sit.map(w=>w.id))+'</dd>'
-    +'<dt>일반병 '+gen.length+'명</dt><dd>'+names(gen.map(w=>w.id))+'<div class="muted">위병조장 대상</div></dd>'
-    +'<dt>운항병 '+nav.length+'명</dt><dd>'+names(nav.map(w=>w.id))+'<div class="muted">위병조장 제외</div></dd>'
-    +'<dt>신병 '+rec.length+'명</dt><dd>'+names(rec.map(w=>w.id))+'<div class="muted">위병조장 제외</div></dd>'
-    +'<dt>배식조 가능 '+mess.length+'명</dt><dd>'+names(mess.map(w=>w.id))+'</dd>';
-  body.appendChild(dl);
-  const warn=t=>body.appendChild(el('div','warn','⚠ '+esc(t)));
-  if(!sit.length) warn('상황병이 한 명도 없습니다. 근무표 생성 시 상황병을 지정할 수 없습니다.');
-  if(gen.length<6) warn('일반병이 '+gen.length+'명입니다. 평일 위병조장 2명을 채우기 어렵거나 텀이 안 지켜질 수 있습니다.');
-  if(mess.length<4) warn('배식조 가능 인원이 '+mess.length+'명입니다. 매일 2명·이틀 연속 금지를 지키려면 4명 이상 필요합니다.');
-  body.appendChild(el('p','smallnote','[적용]을 누르면 구분과 배식조 가능 여부가 저장됩니다. 나중에 [근무자 관리]에서 한 명씩 고치거나 [기본 설정]에서 이 창을 다시 열 수 있습니다.'));
-}
-$('#v2SetupPrev').addEventListener('click',()=>{ if(SETUP.step>0){ SETUP.step--; renderV2Setup(); } });
-$('#v2SetupNext').addEventListener('click',()=>{
-  if(SETUP.step<SETUP_STEPS.length-1){ SETUP.step++; renderV2Setup(); return; }
-  activeWorkers().forEach(w=>{
-    applyRole(w, SETUP.sit.has(w.id) ? 'situation' : SETUP.nav.has(w.id) ? 'navigator' : SETUP.rec.has(w.id) ? 'recruit' : 'duty', true);
-    const on=SETUP.mess.has(w.id);
-    if(on && !w.canXmess && !w.xmessSince) w.xmessSince=todayStr();
-    w.canXmess=on;
-  });
-  save(); closeSheet('v2SetupSheet'); refreshAll(); refreshGenSelectors();
-  toast('설정을 저장했습니다 — [생성] 탭에서 근무표를 만드세요');
-  showView('gen');
-});
-$('#v2SetupBtn').addEventListener('click', openV2Setup);
-
 syncHdrH();
-function refreshAll(){ document.body.classList.toggle('v2', V2()); PREBOOK_KR.situation = V2() ? '야간 상황병 예약' : '상황병 예약'; renderPeople(); renderSettings(); refreshGenSafe(); renderView(); renderCal(); renderBackupInfo(); renderMore(); renderMine(); if($('#svc').classList.contains('on')) renderSvc(); }
+function refreshAll(){ document.body.classList.remove('v2'); PREBOOK_KR.situation = '상황병 예약'; renderPeople(); renderSettings(); refreshGenSafe(); renderView(); renderCal(); renderBackupInfo(); renderMore(); renderMine(); if($('#svc').classList.contains('on')) renderSvc(); }
 function init(){
   load();
   const L=latestSchedDate();
@@ -5707,11 +5322,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.4.13"></script>
+<script src="firebase-config.js?v=9.5.0"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.4.13"></script>
+<script src="sync.js?v=9.5.0"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

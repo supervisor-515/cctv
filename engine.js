@@ -130,7 +130,8 @@ function normWorker(w,i){
     id: w.id || ('w'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,6)),
     name: w.name || ('근무자'+(i+1)),
     roleReady: w.roleReady!==undefined ? !!w.roleReady : !!(w.roleType && w.roleType!=='recruit'),
-    // 운항병: 일반병(roleType='duty') 쪽 + 평일 고정 스케줄(주말·휴일 프리, 밥교대 제외, 배식조 주말·휴일만). 활성 1명만.
+    // 운항병: 당직·상황병 모두 서지 않음(roleType은 내부값 'duty' 고정, 당직·상황병 목록에서 제외).
+    //   평일 주간 고정 2칸 + 금·토 야간 주 1회, 주말·휴일은 일반 배정. 밥교대 제외, 배식조 주말·휴일만. 활성 1명만.
     roleType: isNav ? 'duty' : ((w.roleType==='duty'||w.roleType==='situation') ? w.roleType : 'duty'),
     // 말년: 메커니즘상 신병과 동일 취급(roleReady=false)이되 카운트 초기화는 하지 않음.
     isNavigator: isNav,
@@ -355,7 +356,7 @@ function activeWorkers(){ return DB.workers.filter(w=>w.active); }
 /* 활성 운항병 1명(없으면 null) */
 /* ---------- 안식교 ----------
    토요일(휴일이어도)은 07:30~14:30 주간 칸 고정 열외(06:30·15:30·16:30·저녁·야간은 그대로).
-   구 방식은 이 열외가 밥교대 시간과 겹쳐 토요일 밥교대에서도 빠지고, 새 체계는 토요일 위병조장·배식조에서 뺀다. */
+   이 열외가 밥교대 시간과 겹쳐 토요일 밥교대에서도 빠지고, 토요일 배식조에서도 뺀다. */
 const SABBATH_SAT_SLOTS = ['07:30','08:30','09:30','10:30','11:30','12:30','13:30','14:30'];
 function sabbathWorkers(){ return DB.workers.filter(w=>w.active && w.isSabbath); }
 function sabbathSatSlotEx(ds){
@@ -363,7 +364,7 @@ function sabbathSatSlotEx(ds){
   sabbathWorkers().forEach(w=>{ out[w.id]=SABBATH_SAT_SLOTS.slice(); });
   return out;
 }
-/* 그날 토요일 열외라 위병조장·배식조에 못 넣는가(새 체계) */
+/* 그날 토요일 열외라 배식조에 못 넣는가 */
 function sabbathOff(w, ds){ return !!(w && w.isSabbath) && dow(ds)===6; }
 /* 표 입력(ctx)에 안식교 열외를 합친다 — 사용자가 고른 열외는 그대로 두고 더하기만 */
 function applySabbathRules(ds, ctx){
@@ -416,18 +417,22 @@ let _statsCache = new Map();
 /* validateSchedule도 달력 한 달치(매 셀)에서 반복 호출되므로 같은 방식으로 캐시한다.
    전날 표·사전등록·근무자 이름에도 의존하지만, DB 변경 시점(save)에 전체 무효화하므로 안전하다. */
 let _validCache = new Map();
-let _stats2Cache = new Map();   // 레거시 v2 캐시
-function invalidateStats(){ _statsCache.clear(); _validCache.clear(); _stats2Cache.clear(); }
+function invalidateStats(){ _statsCache.clear(); _validCache.clear(); }
 /* ignoreReset: 카운트 화면 표시용 — 신병→역할 전환(countResetAt) 이전 기록도 포함해 센다.
    type: 'wd'(평일 표만) · 'we'(주말·휴일 표만) · ''/null(전체) — 평일·주말·휴일 분리 집계 */
-let _forceV1 = false;
 function buildStats(uptoDate, month, ignoreReset, type){
-  if(isV2() && !_forceV1) return buildStats2(uptoDate, month, type);
   const mk = month && typeof month==='object' ? month.from+'~'+month.to : (month||'');
   const key = mk + '\u0001' + ((uptoDate==null) ? '\u0000ALL' : uptoDate) + (ignoreReset?'\u0001R':'') + '\u0001' + (type||'');
   const hit = _statsCache.get(key);
   if(hit) return hit;
   const st = _computeStats(uptoDate, month, !!ignoreReset, type||'');
+  // 06:30 순번은 평일/주말 구분 없이 하나로 돈다 — 종류별 통계에도 전체 기록의 순번 값을 덮어쓴다
+  if(type){
+    const all = buildStats(uptoDate, month, ignoreReset, '');
+    Object.keys(st).forEach(id=>{ const a=all[id]; if(!a) return;
+      st[id].rotAllNum=a.rotAllNum; st[id].rotAllDen=a.rotAllDen;
+      st[id].tieDay=Object.assign({}, st[id].tieDay, {[ROTATION_SLOT]: a.tieDay[ROTATION_SLOT]||''}); });
+  }
   _statsCache.set(key, st);
   return st;
 }
@@ -453,7 +458,7 @@ function _computeStats(uptoDate, month, ignoreReset, type){
       slotGNum:{mtth:{},wed:{},fri:{},weekend:{}},
       nightNum:0, nightDen:0, nightGNum:{weekday:0,holiday:0}, nightGDen:{weekday:0,holiday:0},
       bunchoNum:{1:0,2:0,3:0,4:0},
-      // 동점 최종 기준용 '실제로 마지막에 선 날짜' — 카운트 초기화와 무관하게 기록
+      // 동점 최종 기준용 '실제로 마지막에 선 날짜' — 카운트 초기화와 무관하게 기록(초기화된 사람이 '한 번도 안 선 사람'처럼 먼저 뽑히지 않게)
       tieDay:{}, tieNight:{1:'',2:'',3:'',4:''}, tiePatrol:'',
       // 06:30 순번용 배정률 — 신병·비신병이 한 줄로 도는 순번이라 카운트 초기화와 무관하게 전체 기록으로 센다
       rotAllNum:0, rotAllDen:0,
@@ -482,7 +487,7 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     const mess = schedMessIds(s);
     // 카운트 초기화(countResetAt): 그 날짜 이전 기록은 분모·분자·누적시간·밥교대 분모/횟수를 모두 0 취급
     // (06:30 순번·배식조 순번·마지막 수행일은 구분과 무관한 순번이라 유지).
-    const okReset = {};
+    const okReset = {};   // wid -> 이 날짜가 초기화 기준일 이후인가
     const addH = (id, x)=>{ if(!okReset[id]) return; st[id].hours += x; if(isWknd) st[id].wkndHours += x; };
     DB.workers.forEach(w=>{
       const r=st[w.id];
@@ -492,7 +497,7 @@ function _computeStats(uptoDate, month, ignoreReset, type){
       const isMess = mess.includes(w.id);
       // 배식조 분모: 매일 2명 배식조 표(dailyMess)는 전 요일, 과거 표는 평일(또는 실제 주말 기록이 있는 날)에 집계
       if(s.dailyMess || (isWknd && mess.length)){
-        if(w.canXmess && !(isNavigator(w) && !isWknd) && (isMess || present)){ r.messDen[xg]++; r.xmessDen++; }
+        if(w.canXmess && !(isNavigator(w) && !isWknd) && (isMess || (present && ds>=(w.xmessSince||'')))){ r.messDen[xg]++; r.xmessDen++; }
       }else if(!isWknd){
         if(w.canXmess && !isNavigator(w) && (isMess || (present && ds>=(w.xmessSince||xStart)))){ r.messDen.weekday++; r.xmessDen++; }
       }
@@ -578,7 +583,7 @@ function schedHoursByWorker(s){
   ['18:30','19:30','20:30','21:30','14:30','13:30'].forEach(k=> add(fx[k], 1));
   add(fx['17:30'], 1+DB.settings.patrolBonus);
   if(s.v2){ Object.entries(s.gate||{}).forEach(([k,id])=> add(id, v2GateHours(k, s.date)));
-    (s.messIds||[]).forEach(id=> add(id, v2MessHours(s.date))); }
+    (s.messIds||[]).forEach(id=> add(id, messHours(s.date))); }
   else{
     if(s.mealId) add(s.mealId, mealHours(s.date, s.workHoliday));
     schedMessIds(s).forEach(id=> add(id, messHours(s.date)));
@@ -613,7 +618,7 @@ function fairRef(stats, g){
 function _buildFairRef(stats, g){
   let refG=0, refS=0, refN=0, gDen=0, sDen=0, nDen=0, totNum=0;
   const gNum={}, sNum={}, bNum={1:0,2:0,3:0,4:0};
-  const FS = DAY_SLOTS.concat(EVENING);   // 새 시스템(v2)은 저녁 칸도 일반 배정 — 구 통계에는 값이 없어 0
+  const FS = DAY_SLOTS;
   FS.forEach(sl=>{ gNum[sl]=0; sNum[sl]=0; });
   activeWorkers().forEach(w=>{
     const r=stats[w.id]; if(!r) return;
@@ -901,7 +906,6 @@ function solve(vars, domains, ctx, tier, prevNight){
     if(!flags.allowAdjacent && usedSlotsByWorker[wid]){
       if(adjacent(usedSlotsByWorker[wid], sl)) return false;
     }
-    if(ctx._extraOk && !ctx._extraOk(v, wid, assign)) return false;   // 새 시스템(v2) 추가 제약
     return true;
   }
   function place(v, wid){
@@ -970,7 +974,7 @@ function solve(vars, domains, ctx, tier, prevNight){
     const rest = remaining.filter(i=>i!==best);
     for(const wid of bestList){
       place(v,wid);
-      const add = v.type==='day'? slotHours(v.key) : (ctx._nightH||1);
+      const add = v.type==='day'? slotHours(v.key) : NIGHT_HOURS;
       todayHours[wid]=(todayHours[wid]||0)+add;
       todayCount[wid]=(todayCount[wid]||0)+1;
       if(bt(rest)) return true;
@@ -1014,8 +1018,7 @@ function greedyFill(vars, domains, ctx, prevNight, partial){
     // 하드 제약(완화 불가): 같은 날 야간 번초 1개까지 — 이중 야간 금지
     const hasNight = wid => { for(const k in assign){ if(k[0]==='N' && assign[k]===wid) return true; } return false; };
     const twoConsec = ctx._twoConsec || new Set();
-    const okHard = wid => !(banMorning && prevNight.has(wid)) && noAdj(wid) && !(isNight && hasNight(wid))
-                          && !(ctx._extraOk && !ctx._extraOk(v, wid, assign));
+    const okHard = wid => !(banMorning && prevNight.has(wid)) && noAdj(wid) && !(isNight && hasNight(wid));
     const okMid  = wid => okHard(wid) && !(isNight && twoConsec.has(wid));    // 3일 연속 야간 금지(2연속까지 허용)
     const okSoft = wid => okMid(wid)  && !(isNight && prevNight.has(wid));    // 야간 연속 회피(소프트)
     // 1차: 미사용+연속회피, 2차: 중복허용+연속회피, 3차: 2연속허용(3연속 금지), 4차(최후): 3연속까지 허용
@@ -1125,7 +1128,6 @@ function localImprove(vars, domains, ctx, assign, prevNight){
       if(prevNight.has(wid)) return false;                                             // 야간 이틀연속 도입 금지
       for(const k in assign){ if(!ig.includes(k) && k[0]==='N' && assign[k]===wid) return false; } // 이중 야간 금지
     }
-    if(ctx._extraOk && !ctx._extraOk(v, wid, assign, ig)) return false;
     return true;
   }
   /* 2-opt: 서로 다른 두 칸의 배정자를 맞바꿈 — 개인별 배정 개수가 안 변해 균등이 깨지지 않고,
@@ -1168,7 +1170,6 @@ function localImprove(vars, domains, ctx, assign, prevNight){
         if(occ[wid] && adjacent(occ[wid], sl)) continue; // 하드 제약: 고정 슬롯 포함 인접 금지
         if(v.type==='day' && MORNING_AFTER_NIGHT.includes(v.key) && prevNight.has(wid)) continue; // 하드 제약
         if(v.type==='night' && prevNight.has(wid)) continue; // 야간 이틀연속 도입 금지
-        if(ctx._extraOk && !ctx._extraOk(v, wid, assign, [key])) continue;
         // 균등 유지: 새 배정자의 당일 기준개수(신병은 1개 깎음)가 기존 배정자 이상이 되면(피크 상승) 스왑 금지
         if(effTodayCount(wid, (todayCount[wid]||0) + 1) > effTodayCount(cur, todayCount[cur])) continue;
         // 신병 간 균형 유지: 평균시간이 많거나 같은 신병 쪽으로 개수가 더 늘어나는 교체 금지
@@ -1298,7 +1299,7 @@ function autoNextMeal(ds, ctx){
     prev2DutyId: prev ? (prev.dutyId||null) : null,
     prev2SituationId: prev ? (prev.situationId||null) : null,
     // 오늘 밥교대자(연속 방지) + 오늘 배식조(당일 17:30 저녁 배식 충돌 방지) + 내일 사전등록 휴가/열외/유조차 + 수동 지정 다음날 배식조 제외
-    dayEx: [...(ctx._nextDayEx||[]), ctx.mealId, ...(ctx.messIds||[]), ...fixedNextMess, ...pbNextOff].filter(Boolean),
+    dayEx: [ctx.mealId, ...(ctx.messIds||[]), ...fixedNextMess, ...pbNextOff].filter(Boolean),
     bothEx: [...(ctx._userBothEx||[])].filter(id=> prebookOn(nextDs).some(p=>p.wid===id && p.kind!=='duty' && p.kind!=='situation')),
     slotEx: sabbathSatSlotEx(nextDs),   // 다음날이 토요일이면 안식교 인원은 밥교대 시간과 겹쳐 후보에서 빠진다
     mealId: null,
@@ -1365,7 +1366,6 @@ function generateDay(input){
   const dayStats = buildStats(ds, null, false, dayType(ds, ctx.workHoliday));
   ctx.stats = allStats;
   ctx._allStats = allStats;
-  ctx._nightH = NIGHT_HOURS;
   ctx._todayHours = {};
   ctx._todayCount = {};   // 당일 배정 '개수'(고정 포함) — 균등 분배(1개씩 먼저)의 1차 기준
   ctx._dayGrp = dayGroup(ds, ctx.workHoliday);
@@ -1394,28 +1394,29 @@ function generateDay(input){
   ctx._userBothEx = userBothEx;
 
   /* 1) 당일 밥교대 + 당일 배식조 2명 결정
-        - 사용자가 수동 지정한 당일 배식조가 있으면 밥교대 후보에서 먼저 뺀다.
-        - 당일 밥교대 확정 후, 당일 배식조 2명을 채운다(전날 표의 nextMessIds 우선 연계 → 부족분 자동 선발). */
+        - 수동 지정한 당일 배식조와 전날 표에서 넘어온 배식조(nextMessIds, 결격자 제외)는 밥교대 후보에서 먼저 뺀다.
+        - 당일 밥교대 확정 후, 당일 배식조 2명을 채운다(수동 → 전날 연계 → 부족분 자동 선발). */
   const rawMess = Array.isArray(input.messIds) ? input.messIds.slice(0,2) : null;
   const manualTodayMess = rawMess ? rawMess.filter(v=> v && v!=='__none__') : [];
-  if(manualTodayMess.length) ctx.bothEx = [...new Set([...ctx.bothEx, ...manualTodayMess])];
-
-  ctx.mealId = assignMeal(ds, ctx);
-  if(!ctx.mealId) warnings.push('밥교대 후보가 없어 미배정되었습니다.');
-
+  // 슬롯 0·1: 명시적 수동 지정 먼저 반영, '__none__'은 비움, ''(자동)은 전날 연계 → 자동 순번
+  const wantTodaySlots = rawMess ? [rawMess[0]||'', rawMess[1]||''] : ['', ''];
   const okW = id => { const w=W(id); return !!w && w.active && !inInactive(w, ds); };
   const messOutToday = new Set([
     ctx.dutyId, ctx.situationId, ctx.prevDutyId, ctx.prevSituationId,
     ctx.nextDutyId, ctx.nextSituationId, ctx.mealId, ...userBothEx, ...ctx.dayEx
   ].filter(Boolean));
+  const prevCarry = (prev ? schedNextMessIds(prev) : []).filter(id=>
+    id && okW(id) && !messOutToday.has(id) && !prevNight.has(id) && !sabbathOff(W(id), ds) && !(isNavigator(W(id)) && dayGroup(ds, ctx.workHoliday)!=='weekend')
+  ).filter(id=> !manualTodayMess.includes(id)).slice(0, wantTodaySlots.filter(v=>v==='').length);
+  ctx.bothEx = [...new Set([...ctx.bothEx, ...manualTodayMess, ...prevCarry])];
+
+  ctx.mealId = assignMeal(ds, ctx);
+  if(!ctx.mealId) warnings.push('밥교대 후보가 없어 미배정되었습니다.');
+  if(ctx.mealId) messOutToday.add(ctx.mealId);
+
   const prevMess = new Set(prev ? schedMessIds(prev) : []);
   const tTodayMess = {ds, wh:ctx.workHoliday, out:messOutToday, prevNight, prevMess, today:null};
   const messIds = [], mTaken = new Set();
-  const prevCarry = (prev ? schedNextMessIds(prev) : []).filter(id=>
-    id && okW(id) && !messOutToday.has(id) && !prevNight.has(id) && !sabbathOff(W(id), ds) && !(isNavigator(W(id)) && dayGroup(ds, ctx.workHoliday)!=='weekend')
-  );
-  // 슬롯 0·1: 명시적 수동 지정 먼저 반영, '__none__'은 비움, ''(자동)은 전날 연계 → 자동 순번
-  const wantTodaySlots = rawMess ? [rawMess[0]||'', rawMess[1]||''] : ['', ''];
   wantTodaySlots.forEach(v=>{ if(v && v!=='__none__' && !mTaken.has(v)){ messIds.push(v); mTaken.add(v); } });
   wantTodaySlots.forEach(v=>{
     if(v==='' && messIds.length<2){
@@ -1487,25 +1488,28 @@ function generateDay(input){
   const navDay = {};      // slot -> nav.id (assign에 병합)
   let navNight = null;    // {bunchoId} — 야간 번초 사전배정
   if(nav && !inInactive(nav, ds) && !ctx.bothEx.includes(nav.id)){
+    // 주간 고정: 그날 주간 열외 대상(상황병·당직·전날역할·밥교대·배식조·주간열외)이 아니면 적용
     const dayEx = new Set([ctx.prevDutyId,ctx.dutyId,ctx.prevSituationId,ctx.situationId,ctx.mealId,...ctx.dayEx].filter(Boolean));
     if(!dayEx.has(nav.id)){
       navFixedDaySlots(ds, ctx.workHoliday).forEach(sl=>{
-        if(!fixed[sl] && !slotExcluded(ctx, nav.id, sl)) navDay[sl]=nav.id;
+        if(!fixed[sl] && !slotExcluded(ctx, nav.id, sl)) navDay[sl]=nav.id;   // 시간대 열외면 그 칸만 빠짐
       });
     }
+    // 야간: 금(wd5)/토(wd6)에 균등 배분으로 매주 1회. 야간 열외 대상이면 건너뜀(다른 날이 흡수).
     const nightEx = new Set([ctx.prevDutyId,ctx.dutyId,ctx.nextDutyId,ctx.prevSituationId,ctx.situationId,ctx.nextSituationId,ctx.nextMealId,...ctx.nightEx].filter(Boolean));
     const nightOk = !nightEx.has(nav.id) && !prevNight.has(nav.id);
     if(nightOk && (wd===5 || wd===6)){
       const {fri,sat} = navNightBalance(nav.id);
       let take=false;
-      if(wd===5) take = (fri<=sat);
-      else{
+      if(wd===5) take = (fri<=sat);                          // 금: 균형상 금이 밀리면 오늘 밤
+      else{                                                  // 토: 전날(금) 야간을 안 섰으면 오늘 밤
         const didFri = prev && prev.night && Object.values(prev.night).includes(nav.id);
         take = !didFri;
       }
       if(take){
+        // 번초 균등: 그동안 가장 적게 선 번초 선택
         const bn = ctx.stats[nav.id] ? ctx.stats[nav.id].bunchoNum : {1:0,2:0,3:0,4:0};
-        const open = [1,2,3,4].filter(b=> !slotExcluded(ctx, nav.id, 'N'+b));
+        const open = [1,2,3,4].filter(b=> !slotExcluded(ctx, nav.id, 'N'+b));   // 시간대 열외된 번초는 제외
         if(open.length){
           const pick = open.reduce((a,b)=> (bn[b]||0) < (bn[a]||0) ? b : a, open[0]);
           navNight = {bunchoId: pick};
@@ -1514,24 +1518,32 @@ function generateDay(input){
     }
   }
 
-  /* 2-2) 유조차 운전병(정) 부분근무 사전배정 — 금: 야간 1번초 / 토·일·휴일: 12:30 이후 1칸. */
+  /* 2-2) 유조차 운전병(정) 부분근무 사전배정 — 금: 야간 1번초 / 토·일·휴일: 12:30 이후 1칸.
+     bothEx에 그대로 남겨두므로 후보 풀(dayCandidates·nightCandidates·mealCandidates·순찰)과
+     분모에서는 계속 빠진다. 여기서 명시적으로 꽂는 자리만 근무로 잡힌다.
+     그날 당직/상황병 역할이 걸려 정상 근무하는 경우는 applyFuelTruckEx가 애초에 bothEx에
+     넣지 않으므로, 사용자 bothEx 포함 여부로 '완전 열외 중인 유조차 인원'만 골라낸다. */
   const fuelPb = fuelTruckOn(ds);
   const fuelW = fuelPb && userBothEx.includes(fuelPb.wid)
     ? activeWorkers().find(w=> w.id===fuelPb.wid && !inInactive(w, ds)) : null;
-  const fuelDay = {};
-  let fuelNight = null;
+  const fuelDay = {};     // slot -> 유조차 인원 id
+  let fuelNight = null;   // {bunchoId}
   if(fuelW){
     const allow = fuelAllowedOn(ds, ctx.workHoliday);
+    // 그날 역할에 걸리면 그 자리는 서지 않는다 — 주간: 당일·전날 당직/상황병(근무취침), 야간: 전날·당일·다음날 당직/상황병
     const dayRole = new Set([ctx.dutyId, ctx.prevDutyId, ctx.situationId, ctx.prevSituationId].filter(Boolean));
     const nightRole = new Set([ctx.dutyId, ctx.prevDutyId, ctx.nextDutyId, ctx.situationId, ctx.prevSituationId, ctx.nextSituationId].filter(Boolean));
     if(dayRole.has(fuelW.id)) allow.day = [];
     if(nightRole.has(fuelW.id)) allow.night = false;
     const fr = ctx.stats[fuelW.id];
     if(allow.night && !prevNight.has(fuelW.id)){
+      // 번초 균등: 그동안 가장 적게 선 번초 (운항병과 같은 기준). 운항병 선점 번초는 피한다.
       const bn = fr ? fr.bunchoNum : {1:0,2:0,3:0,4:0};
+      // 유조차 전체 열외(bothEx)의 예외는 허용 칸에만 적용 — 사용자가 따로 지정한 시간대 열외 번초는 제외
       const free = [1,2,3,4].filter(b=> !(navNight && navNight.bunchoId===b) && !slotExcluded(ctx, fuelW.id, 'N'+b));
       if(free.length) fuelNight = {bunchoId: free.reduce((a,b)=> (bn[b]||0) < (bn[a]||0) ? b : a, free[0])};
     }
+    // 토·일 주간: 그 사람의 해당 시간대 수행 횟수가 가장 적은 칸 (slotFairKey와 같은 기준)
     const open = allow.day.filter(sl=> !fixed[sl] && !navDay[sl] && !slotExcluded(ctx, fuelW.id, sl));
     if(open.length){
       const g = ctx._dayGrp;
@@ -1543,36 +1555,47 @@ function generateDay(input){
 
   /* 3) 변수 집합: 주간 슬롯(고정·운항병/유조차 선점칸 제외) + 야간 번초(선점 번초 제외) */
   const occDay = new Set([...Object.keys(navDay), ...Object.keys(fuelDay)]);
-  DAY_SLOTS.forEach(s=>{ if(fixed[s]) occDay.add(s); });
+  DAY_SLOTS.forEach(s=>{ if(fixed[s]) occDay.add(s); });   // 13:30/14:30 당일상황 고정칸
   const dayVars = DAY_SLOTS.filter(s=>!occDay.has(s)).map(key=>({type:'day',key}));
+  // (예전엔 주간 칸 처리 순서를 무작위로 섞었지만, 06:30 순번제·시간대 환산 비교가 이른 칸 쏠림을
+  //  이미 막고 있어 순서를 고정한다 — 같은 입력이면 항상 같은 근무표)
   const nightVars = NIGHT_BUNCHO.filter(b=> !(navNight && navNight.bunchoId===b.id) && !(fuelNight && fuelNight.bunchoId===b.id)).map(b=>({type:'night',bunchoId:b.id}));
 
-  /* 3-1) 밥교대 인원은 기본적으로 야간 제외 — 야간 후보가 부족할 때만 폴백으로 자동 투입. */
+  /* 3-1) 밥교대 인원은 기본적으로 야간 제외 — 야간 후보가 부족할 때만 폴백으로 자동 투입(5단계).
+     단 야간열외(다음날 당직/상황병 등) 대상이면 폴백에서도 제외. */
   const mealNightExcluded = ctx.mealId &&
     new Set([ctx.prevDutyId,ctx.dutyId,ctx.nextDutyId,ctx.prevSituationId,ctx.situationId,ctx.nextSituationId,...ctx.nightEx,...ctx.bothEx].filter(Boolean)).has(ctx.mealId);
 
+  // 인접 금지 기준점: 고정 슬롯을 자동배정 전에 먼저 점유 처리한다.
+  // 이로써 16:30 자동 + 17:30 고정 같은 연속근무가 후보 단계에서 차단된다.
   ctx._fixedSlotsByWorker = slotsByWorkerFromFixed(fixed);
+  // 운항병 사전배정 슬롯(주간 고정 + 야간 번초)도 인접 기준에 포함
   Object.entries(navDay).forEach(([sl,id])=>addSlotsToMap(ctx._fixedSlotsByWorker, id, [sl]));
   if(navNight) addSlotsToMap(ctx._fixedSlotsByWorker, nav.id, NIGHT_BUNCHO.find(b=>b.id===navNight.bunchoId).slots);
 
   /* 4) 도메인 */
   const dayCand = dayCandidates(ds, ctx).map(w=>w.id);
   const nightCand = nightCandidates(ds, ctx).map(w=>w.id)
-    .filter(id=> id!==ctx.mealId);
+    .filter(id=> id!==ctx.mealId); // 밥교대는 기본 야간 제외 (부족 시에만 폴백 투입)
   const vars = dayVars.concat(nightVars);
+  // 시간대 열외는 칸마다 다르므로 도메인을 변수별로 거른다.
+  // solve()·1-opt는 domains[i]를 그대로 돌고 2-opt도 domains 포함 여부를 검사한다.
+  // 도메인은 반드시 이 함수로만 만든다 — 폴백(밥교대 야간 투입) 재시도에서도 같은 필터가 적용돼야 한다.
   const buildDomains = (nightExtra=[]) => vars.map(v=>{
     const unit = exUnitOf(v);
     return (v.type==='day'? dayCand : nightCand.concat(nightExtra)).filter(id=> !slotExcluded(ctx, id, unit));
   });
   const domains = buildDomains();
 
-  // 당일 부하 사전 반영: 고정 역할 슬롯 + 운항병 사전배정
+  // 당일 부하 사전 반영: 고정 역할 슬롯(14:30·17:30·18:30·19:30·20:30·21:30).
+  // 이렇게 해야 '고정까지 포함해 하루 균등'이 되고, 다음날 상황/당직병(주간 후보엔 들어감)이 주간을 덧받지 않음.
   Object.entries(fixed).forEach(([slot,id])=>{
     if(!id) return;
     const h = slot==='17:30' ? (1 + DB.settings.patrolBonus) : 1;
     ctx._todayHours[id] = (ctx._todayHours[id]||0) + h;
     ctx._todayCount[id] = (ctx._todayCount[id]||0) + 1;
   });
+  // 운항병 사전배정 부하도 반영(주간 고정 각 1h, 야간 번초 2h)
   Object.keys(navDay).forEach(sl=>{
     ctx._todayHours[nav.id] = (ctx._todayHours[nav.id]||0) + slotHours(sl);
     ctx._todayCount[nav.id] = (ctx._todayCount[nav.id]||0) + 1;
@@ -1582,12 +1605,13 @@ function generateDay(input){
     ctx._todayCount[nav.id] = (ctx._todayCount[nav.id]||0) + 1;
   }
 
-  /* 5) 완화 사다리 1→4 */
+  /* 5) 완화 사다리 1→4 (전날 야간 아침 금지·인접 금지·3연속 야간은 최대한 미룸) — prevNight은 위에서 산출
+     tier1 깨끗 → tier2 중복 투입 → tier3 야간 2연속 → tier4 야간 3연속(최후). 그래도 안 되면 부분 채움 */
   function runLadder(doms){
     for(let tier=1; tier<=4; tier++){
       const r = solve(vars, doms, ctx, tier, prevNight);
       if(r.ok) return {assign:r.assign, tier};
-      if(tier===4)
+      if(tier===4) // 완전해 실패 → 부분 채움 (전날 야간 아침·인접 금지 유지)
         return {assign: greedyFill(vars, doms, ctx, prevNight, r.assign||{}), tier:5};
     }
   }
@@ -1607,12 +1631,14 @@ function generateDay(input){
   const usedTier = run.tier;
   if(usedTier===5) warnings.push('인원 부족으로 일부 슬롯을 채우지 못했습니다(미배정). 인접·아침 금지를 지키느라 비워둔 칸일 수 있습니다.');
 
-  /* 6-1) 불필요한 야간 연속 되돌리기 */
+  /* 6-1) 불필요한 야간 연속 되돌리기 — 비연속 후보가 남아 있으면 교체 */
   result = dropNeedlessConsecNights(vars, usedDomains, ctx, result, prevNight);
 
   /* 7) 국소 개선 */
   result = localImprove(vars, usedDomains, ctx, result, prevNight);
 
+  // 야간 연속 경고는 tier가 아니라 '실제 결과' 기준으로 — 되돌리기로 해소되면 경고하지 않는다
+  // (tier2 중복 투입은 인원 적은 부대에서 상시 발생하므로 경고하지 않음)
   {
     const consec = nightVars.map(v=>result['N'+v.bunchoId]).filter(id=> id && prevNight.has(id));
     const triple = consec.filter(id=> twoConsec.has(id));
@@ -1624,16 +1650,20 @@ function generateDay(input){
 
   /* 8) 결과 조립 */
   const assign={}, night={};
+  // (13:30/14:30 당일상황이 고정이면 s.fixed에만 두고 assign에는 넣지 않음 — buildStats 이중 집계 방지)
   vars.forEach(v=>{
     const key=v.type==='day'?'D'+v.key:'N'+v.bunchoId;
     if(v.type==='day') assign[v.key]=result[key]||null;
     else night[v.bunchoId]=result[key]||null;
   });
+  // 운항병 사전배정 병합 (주간 고정슬롯은 일반 근무이므로 assign에, 야간은 night에)
   Object.entries(navDay).forEach(([sl,id])=>{ assign[sl]=id; });
   if(navNight) night[navNight.bunchoId]=nav.id;
+  // 유조차 부분근무 병합 (분모는 bothEx로 계속 제외되고, 이 근무시간만 분자에 쌓인다)
   Object.entries(fuelDay).forEach(([sl,id])=>{ assign[sl]=id; });
   if(fuelNight) night[fuelNight.bunchoId]=fuelW.id;
 
+  // 미배정 경고
   DAY_SLOTS.forEach(s=>{ if(!assign[s] && !fixed[s]) warnings.push('주간 '+s+' 미배정'); });
   [1,2,3,4].forEach(b=>{ if(!night[b]) warnings.push('야간 '+b+'번초 미배정'); });
 
@@ -1652,7 +1682,7 @@ function generateDay(input){
     xmessId:null, nextXmessId:null, nextXmessAuto:false,
     nextWorkHoliday:ctx.nextWorkHoliday,
     assign, night, fixed, patrolExtra, relaxed, warnings, tier:usedTier,
-    activeIds: activeWorkers().map(w=>w.id),
+    activeIds: activeWorkers().map(w=>w.id),   // 생성 시점 활성자 스냅샷 → 비활성자는 이 날 분모에서 제외
     generatedAt:new Date().toISOString()
   };
   return sched;
@@ -1672,6 +1702,7 @@ function validateSchedule(s){
   DAY_SLOTS.forEach(sl=> mark(assign[sl]||fixed[sl], sl));
   EVENING.forEach(sl=> mark(fixed[sl], sl));
   NIGHT_BUNCHO.forEach(b=>{ const id=night[b.id]; if(id) b.slots.forEach(sl=>mark(id,sl)); });
+  // 추가순찰(17:00)은 SLOT_ORDER 밖이라 인접맵에 넣지 않음 — 16:30/17:30 중복은 아래 7)에서 점검
 
   // 1) 같은 날 인접 슬롯 연속근무
   Object.keys(occ).forEach(id=>{
@@ -1704,16 +1735,18 @@ function validateSchedule(s){
   const dEx=new Set([...(s.dayEx||[]),...(s.bothEx||[]), ...messIds].filter(Boolean));
   const nEx=new Set([...(s.nightEx||[]),...(s.bothEx||[]), ...messIds, ...nextMessIds].filter(Boolean));
   const sEx=s.slotEx||{};
+  // 유조차 운전병(정)의 부분근무는 열외 중에도 허용된 자리 — 그 한 칸만 예외(직접 옮겨도 같음, 두 칸째부터는 경고)
   const fuelKey = fuelAllowedKey(s);
   DAY_SLOTS.forEach(sl=>{
     const id=assign[sl]; if(!id) return;
-    if(sl==='14:30' && fixed['14:30']===id) return;
+    if(sl==='14:30' && fixed['14:30']===id) return; // 당일 상황병 고정 예외
+    // 유조차 부분근무 예외는 '유조차라서 붙은 전체 열외'에만 — 사용자가 지정한 시간대 열외는 그대로 검사
     const fuelOk = fuelKey && id===fuelKey.wid && fuelKey.key==='D:'+sl;
     if(!fuelOk && dEx.has(id)) push(nameOf(id)+' 주간열외인데 '+sl+' 배정됨');
     else if(sEx[id] && sEx[id].includes(sl)) push(nameOf(id)+' '+sl+' 시간대 열외인데 배정됨');
   });
   NIGHT_BUNCHO.forEach(b=>{ const id=night[b.id]; if(!id) return;
-    const fuelOk = fuelKey && id===fuelKey.wid && fuelKey.key==='N:'+b.id;
+    const fuelOk = fuelKey && id===fuelKey.wid && fuelKey.key==='N:'+b.id;   // 유조차 부분근무 예외(전체 열외에만)
     if(!fuelOk && nEx.has(id)) push(nameOf(id)+' 야간/전체열외인데 '+b.id+'번초 배정됨');
     else if(sEx[id] && sEx[id].includes('N'+b.id)) push(nameOf(id)+' '+b.id+'번초 시간대 열외인데 배정됨'); });
 
@@ -1728,14 +1761,15 @@ function validateSchedule(s){
   NIGHT_BUNCHO.forEach(b=>{ const id=night[b.id]; if(id) nightCnt[id]=(nightCnt[id]||0)+1; });
   Object.keys(nightCnt).forEach(id=>{ if(nightCnt[id]>=2) push(nameOf(id)+' 같은 날 야간 번초 '+nightCnt[id]+'개 배정 (이중 야간 금지)'); });
 
-  // 5) 당일 밥교대 야간열외 점검
+  // 5) 당일 밥교대는 기본적으로 야간 제외 — 야간 후보 부족 폴백으로만 투입되므로 별도 경고 없음.
+  //    단, 야간열외(다음날 당직/상황병 등) 대상인데 야간에 들어가 있으면 경고.
   if(s.mealId){
     const mealNightEx = new Set([s.prevDutyId,s.dutyId,s.nextDutyId,s.prevSituationId,s.situationId,s.nextSituationId,...(s.nightEx||[]),...(s.bothEx||[])].filter(Boolean)).has(s.mealId);
     const inNight = Object.values(night).includes(s.mealId);
     if(mealNightEx && inNight) push('밥교대('+nameOf(s.mealId)+') 야간 열외인데 야간 번초 배정됨');
   }
 
-  // 5-1) 배식조(당일 2명 · 다음날 2명, 구 추가배식조 포함) 충돌 점검
+  // 5-1) 배식조(당일 2명 · 다음날 2명, 구 추가배식조 포함) — 그날 CCTV 전부 열외인데 고정칸·밥교대·순찰·역할에 걸린 경우
   const isWk = dayGroup(s.date, s.workHoliday)!=='weekend';
   const prevMess = prev ? schedMessIds(prev) : [];
   messIds.forEach(x=>{
@@ -1752,6 +1786,10 @@ function validateSchedule(s){
   });
   if(s.dailyMess && messIds.length<2 && activeWorkers().some(w=>w.canXmess))
     push('배식조 미배정('+messIds.length+'/2)');
+  // 전날 표의 '다음날 배식조'와 당일 배식조 불일치 (한쪽만 편집했거나, 결격으로 자동 교체된 경우)
+  if(s.dailyMess && prev) schedNextMessIds(prev).forEach(x=>{
+    if(!messIds.includes(x)) push('전날 표의 다음날 배식조('+nameOf(x)+')가 당일 배식조에 없음');
+  });
   nextMessIds.forEach(x=>{
     if(x===s.nextMealId) push('다음날 배식조('+nameOf(x)+')가 다음날 밥교대(17:30)로 지정됨');
     if(x===s.nextDutyId || x===s.nextSituationId) push('다음날 배식조('+nameOf(x)+')가 다음날 '+(x===s.nextDutyId?'당직':'상황병')+'으로 지정됨');
@@ -1874,9 +1912,10 @@ function repairKeyLabel(k){ return k==='P' ? '17:00 순찰' : k[0]==='D' ? k.sli
    'duty'·'sit'·'mess0'·'mess1'·'nextMess0'·'nextMess1' 역할 지정. (밥교대는 repairRoleChange로 변경) */
 const SCHED_KEYS = [...DAY_SLOTS.map(sl=>'D:'+sl), 'P', ...EVENING.map(sl=>'E:'+sl),
                     ...NIGHT_BUNCHO.map(b=>'N:'+b.id), 'duty', 'sit', 'meal', 'nextMeal', 'xmess', 'nextXmess'];
+/* 배식조(mess0·1 / nextMess0·1) 및 열람용 과거(v2) 표의 위병조장 역할 키 — gateA·B·H (gateC는 예전 표 호환) */
 const V2_ROLE_KEYS = ['gateA','gateB','gateC','gateH','mess0','mess1','nextGateA','nextGateB','nextGateC','nextGateH','nextMess0','nextMess1'];
 V2_ROLE_KEYS.forEach(k=>SCHED_KEYS.push(k));
-SCHED_KEYS.push('daySit');
+SCHED_KEYS.push('daySit');   // 열람용 과거(v2) 표의 주간 상황병
 function v2RoleKey(k){
   const m=/^(next)?(gate|mess)(.)$/i.exec(k); if(!m) return null;
   const gate=m[2].toLowerCase()==='gate';
@@ -1917,6 +1956,7 @@ function schedKeySet(s, k, id, orig){
   if(k==='duty'){ s.dutyId=id; return s; }
   if(k==='sit'){ s.situationId=id; return s; }
   if(k==='daySit'){ s.daySitId=id; return s; }
+  // 과거 추가배식조: 사람만 바꾼다(열외는 xmessId/nextXmessId에서 계산되므로 따로 고칠 것 없음)
   if(k==='xmess'){ s.xmessId=id; return s; }
   if(k==='nextXmess'){ s.nextXmessId=id; s.nextXmessAuto=false; return s; }
   const x=k.slice(2);
@@ -2075,7 +2115,7 @@ function explainAssignment(s, key){
   ctx.prev2DutyId=prev2?prev2.dutyId||null:null; ctx.prev2SituationId=prev2?prev2.situationId||null:null;
   const messIds = schedMessIds(s), nextMessIds = schedNextMessIds(s);
   const rule=(title, ...lines)=>({title, who, kind:'rule', lines, ranked:[], blocked:[]});
-  let todayOf=null;
+  let todayOf=null;   // 주간·야간 설명에서: 사람별 오늘 다른 칸 (앞선 후보가 왜 빠졌는지 보여 줄 때)
   const exWhy=(id, dflt)=>{
     const p=prebookOn(ds).find(x=>x.wid===id && x.kind!=='duty' && x.kind!=='situation');
     if(!p) return dflt;
@@ -2215,6 +2255,7 @@ function explainAssignment(s, key){
       : '최종 순찰 '+md(b.last)+' ('+nm(a.id)+' '+md(a.last)+')';
     return finishRank(out, E, diff, who, e=>'순찰 배정률('+pgKR+') '+pct(e.pr)+' · 평균 근무시간 '+e.avg.toFixed(2)+'h/일');
   }
+  // 주간 후보 탈락 사유 (dayCandidates와 같은 조건)
   function dayBlock(w){
     if(inInactive(w,ds)) return '근무 대상 기간 아님 (전입 전·전역 등)';
     if(messIds.includes(w.id)) return '당일 배식조 (CCTV 전체 열외)';
@@ -2457,725 +2498,54 @@ function workHeatmap(wid, from, to, today){
 }
 
 /* ============================================================
-   새 배정 시스템(v2) — 전환 버튼을 누르기 전까지는 쓰이지 않는다.
-   당직하사·고정 CCTV·운항병 폐지 / 위병조장 A·B(평일)·H(토·일·휴일) / 배식조 매일 2명 /
-   저녁 17:30~21:30 일반 배정 / 개인정비시간 CCTV 순번.
-   솔버(solve·greedyFill·localImprove)와 점수(score)는 기존 것을 그대로 쓴다.
+   열람용 과거(v2) 근무표 — v9.5.0에서 새 체계(v2)를 폐지했다. 그때 만든 표(s.v2)는 지우지 않고
+   달력·근무표에서 보기만 하므로, 화면 표시(근무시간·면제·칸 표시)에 필요한 것만 남긴다.
    ============================================================ */
-/* 위병조장 — 월~목 A 07:00~08:30·14:30~18:30(5.5h), B 08:30~14:30(6h)
-              금   A 07:00~08:30·14:00~17:00(4.5h), B 08:30~14:00(5.5h) / 주말·휴일 1명 2h.
-   C는 폐지(예전 표에 남은 C는 통계에서 B로 센다) */
-const GATE_HOURS = {A:5.5, B:6, C:6, H:2};            // 월~목(기본)
+/* 위병조장 근무시간 — 월~목 A 5.5h·B 6h, 금 A 4.5h·B 5.5h, 주말·휴일 H 2h (예전 표의 C는 B와 같음) */
+const GATE_HOURS = {A:5.5, B:6, C:6, H:2};
 const GATE_HOURS_FRI = {A:4.5, B:5.5, C:5.5, H:2};
-const GATE_TIME = {A:'07:00~08:30·14:30~18:30', B:'08:30~14:30'}, GATE_TIME_FRI = {A:'07:00~08:30·14:00~17:00', B:'08:30~14:00'};
 function v2GateHours(k, ds){ return (dow(ds)===5 ? GATE_HOURS_FRI : GATE_HOURS)[k]; }
-function v2GateTime(k, ds){ return (dow(ds)===5 ? GATE_TIME_FRI : GATE_TIME)[k] || ''; }
-/* 위병조장A의 개인정비시간 침해 — 월~목 17:30~18:30(1h), 금 15:30~17:00(1.5h) */
-function v2GateALoss(ds){ return dow(ds)===5 ? 1.5 : PTIME_LOSS.gateA; }
-const NIGHT_HOURS2 = 2;
-/* v2: 배식조 근무시간 — 토 2h, 그 외 요일 3h (평균 근무시간에 산입) */
-/* v2 주간 상황병 고정 CCTV — 월~목 14:30, 금 13:30 (운항병 고정 09:30·13:30 / 금 09:30·14:30과 겹치지 않게) */
+/* v2 주간 상황병 고정 CCTV — 월~목 14:30, 금 13:30 */
 function v2DaySitSlot(ds){ return dow(ds)===5 ? '13:30' : '14:30'; }
-function v2MessHours(ds){ return dow(ds)===6 ? 2 : 3; }
-/* v2: 평일에 위병조장A(월~목 1h, 금 1.5h)·배식조(1h)를 서면 개인정비시간을 빼앗긴다 — 개인정비 CCTV 시간에 산입(그날도 대상일로 센다) */
-const PTIME_LOSS = {gateA:1, mess:1};   // v2: 야간 번초 1개 = 실제 근무 2시간
-/* 평일('wd') / 주말·휴일('we') — v2는 두 쪽의 CCTV 카운트를 완전히 따로 센다 */
-function v2DayType(ds, workHoliday){ return dayGroup(ds, workHoliday)==='weekend' ? 'we' : 'wd'; }   // 위병조장 근무시간(평균 근무시간에 산입)
-/* since: 전환일(이 날짜부터 v2 표·통계). gap*: 위병조장 텀(일) — 후보가 없을 때만 완화되는 소프트 제약 */
-function v2cfg(){ return Object.assign({since:null, gapA:7, gapB:7, gapAny:4, gapH:7}, (DB.settings && DB.settings.v2) || {}); }
-function isV2(){ return !!(DB.settings && DB.settings.v2 && DB.settings.v2.since); }
-/* v2 운항병(일반병 1명) — 평일 주간은 고정칸만, 야간은 금·토 중 주 1회, 위병조장 제외, 배식조는 주말·휴일만.
-   개인정비 칸·저녁·주말·휴일 주간은 다른 사람과 같이 배정한다 */
-function v2NavId(){ const w=activeNavigator(); return w && isGeneralW(w) ? w.id : null; }
-function isSituationW(w){ return !!w.roleReady && w.roleType==='situation'; }
-function isGeneralW(w){ return !!w.roleReady && w.roleType!=='situation'; }   // 일반병 = 위병조장 대상
-function dayDiff(a, b){ return Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00'))/86400000); }
-function messGroup(ds, workHoliday){ const d=dow(ds); return d===6 ? 'sat' : (d===0 || workHoliday) ? 'sun' : 'weekday'; }
 /* 개인정비시간(폰 사용 시간)과 겹치는 CCTV 시간 — 평일만. P = 17:00 추가 순찰 */
 function pHoursMap(ds, workHoliday){
   if(dayGroup(ds, workHoliday)==='weekend') return {};
   return dow(ds)===5 ? {'15:30':0.5,'16:30':1,'17:30':1.5,'18:30':1,'19:30':1,'20:30':0.5,P:0.5}
                      : {'17:30':1,'18:30':1,'19:30':1,'20:30':0.5};
 }
-/* 순번제로 먼저 배정하는 개인정비 칸 */
-function pStrictSlots(ds, workHoliday){
-  if(dayGroup(ds, workHoliday)==='weekend') return [];
-  return dow(ds)===5 ? ['16:30','17:30','18:30','19:30'] : ['17:30','18:30','19:30'];
-}
-/* 평일 외출자가 설 수 없는 칸 */
-/* 상황병(구분)은 개인정비 칸 순번에서 빠진다 — 평일 17:30·18:30·19:30(금 16:30 포함)과 금요일 추가순찰. 30분만 겹치는 칸(20:30, 금 15:30)은 일반 배정 */
-function v2SitBarred(wid, ds, workHoliday, key){
-  const w=W(wid); if(!w || !isSituationW(w)) return false;
-  return key==='P' ? !!pHoursMap(ds, workHoliday).P : pStrictSlots(ds, workHoliday).includes(key);
-}
-function outingSlots(ds){ return dow(ds)===5 ? ['15:30','16:30','17:30','18:30','19:30','20:30'] : ['17:30','18:30','19:30','20:30']; }
-/* 전환: 이 날짜부터 새 시스템. 카운트는 전부 초기화(통계는 전환일 이후 v2 표만 본다).
-   운항병 개념 삭제, 말년은 일반병으로. */
-function switchToV2(ds){
-  DB.settings.v2 = Object.assign(v2cfg(), {since: ds});
-  DB.workers.forEach(w=>{
-    w.isNavigator = false;
-    if(w.isVeteran){ w.isVeteran=false; w.roleReady=true; w.roleType='duty'; }
-  });
-  invalidateStats();
-}
-
-/* ---------- v2 통계 ---------- */
-/* type: 'wd'(평일 표만) · 'we'(주말·휴일 표만) · 없음(전부) */
-function buildStats2(uptoDate, month, type){
-  const key = (month && typeof month==='object' ? month.from+'~'+month.to : (month||'')) + '\u0001' + (uptoDate || '\u0000ALL') + '\u0001' + (type||'');
-  let st = _stats2Cache.get(key);
-  if(!st){ st = _computeStats2(uptoDate, month, type); _stats2Cache.set(key, st); }
-  return st;
-}
-function _computeStats2(uptoDate, month, type){
-  const since = v2cfg().since || '0000-00-00';
-  const inScope = !month ? ()=>true : typeof month==='object' ? d=> d>=month.from && d<=month.to : d=> d.slice(0,7)===month;
-  const dates = Object.keys(DB.schedules).filter(d=> d>=since && (!uptoDate || d<uptoDate) && inScope(d) && DB.schedules[d].v2
-    && (!type || v2DayType(d, DB.schedules[d].workHoliday)===type)).sort();
-  const st = {}, AS = DAY_SLOTS.concat(EVENING);
-  DB.workers.forEach(w=>{
-    const r = st[w.id] = {
-      hours:0, wkndHours:0, wkndDen:0, denom:0, dutyCnt:0, sitCnt:0,
-      groupNum:{mtth:0,wed:0,fri:0,weekend:0}, groupDen:{mtth:0,wed:0,fri:0,weekend:0},
-      slotNum:{}, slotDen:0, slotLast:{}, slotGNum:{mtth:{},wed:{},fri:{},weekend:{}},
-      nightNum:0, nightDen:0, nightGNum:{weekday:0,holiday:0}, nightGDen:{weekday:0,holiday:0},
-      bunchoNum:{1:0,2:0,3:0,4:0}, tieDay:{}, tieNight:{1:'',2:'',3:'',4:''}, tiePatrol:'',
-      rotAllNum:0, rotAllDen:0,
-      patrolNum:0, patrolDen:0, patrolGNum:{weekday:0,weekend:0}, patrolGDen:{weekday:0,weekend:0},
-      // 개인정비시간 CCTV: 시간·대상일수·마지막 날·순번 칸별 횟수
-      pHours:0, pDen:0, pLast:'', pSlot:{},
-      // 위병조장: A / B / H(토·일·휴일) — 각각 횟수·대상일수·마지막 날
-      gate:{A:{num:0,den:0,last:''}, B:{num:0,den:0,last:''}, H:{num:0,den:0,last:''}},
-      // 배식조: 평일 / 토 / 일+휴일
-      messNum:{weekday:0,sat:0,sun:0}, messDen:{weekday:0,sat:0,sun:0}, messLast:'',
-      // 구 화면 코드가 읽는 필드(전환 후에는 쓰지 않음)
-      mealNum:0, mealDen:0, mealGNum:{weekday:0,weekend:0}, mealGDen:{weekday:0,weekend:0}, lastMeal:null, xmessNum:0, xmessDen:0, lastXmess:''
-    };
-    AS.forEach(s=>{ r.slotNum[s]=0; ['mtth','wed','fri','weekend'].forEach(g=> r.slotGNum[g][s]=0); });
-  });
-  for(const ds of dates){
-    const s = DB.schedules[ds];
-    const g = dayGroup(ds, s.workHoliday), ng = nightGroup(ds, s.nextWorkHoliday), mg = mealGroup(ds, s.workHoliday);
-    const xg = messGroup(ds, s.workHoliday), wk = g!=='weekend', pm = pHoursMap(ds, s.workHoliday);
-    const gate = s.gate||{}, gateIds = Object.values(gate).filter(Boolean), mess = s.messIds||[];
-    const exempt = v2Exempt(s), outing = s.outing||[];
-    // 카운트 초기화(countResetAt, 신병→일반병·상황병 전환): 기존 방식과 같게 그 날짜 이전의 CCTV 칸·야간·순찰 횟수와
-    // 분모·누적시간, 위병조장 횟수·분모는 0 취급(위병조장 분모는 지금 구분으로 세므로, 안 자르면 신병 시절이 '설 수 있었는데 안 선 날'로 소급돼 몰아받는다).
-    // 06:30 순번(rotAll)·마지막 근무일(tie*)·배식조·개인정비 순번은 구분과 무관한 순번이라 유지
-    // (지우면 분모가 0이 되어 전환 직후 연달아 뽑힌다 — 기존 방식이 밥교대 카운트를 유지하는 것과 같은 이유).
-    const okReset = {};
-    DB.workers.forEach(w=>{ okReset[w.id] = !w.countResetAt || ds>=w.countResetAt; });
-    const addH = (id, x)=>{ if(okReset[id]) st[id].hours += x; };
-    DB.workers.forEach(w=>{
-      const r = st[w.id], ok = okReset[w.id];
-      const base = !inInactive(w, ds) && !(s.bothEx||[]).includes(w.id) && !exempt.includes(w.id)   // 상황병 당일·다음날은 분모 제외
-                   && (!Array.isArray(s.activeIds) || s.activeIds.includes(w.id));
-      if(w.canXmess && (mess.includes(w.id) || base)) r.messDen[xg]++;
-      if(!base) return;
-      if(mess.includes(w.id)){                                        // 배식조: 근무일(평균 근무시간 분모)에는 넣고, CCTV 칸 배정률 분모에서는 뺀다
-        if(ok) r.denom++;
-        if(wk){ r.pDen++; r.pHours += PTIME_LOSS.mess; r.pLast = ds; }   // 평일 배식조: 개인정비시간 1h 침해
-        return;
-      }
-      r.rotAllDen++;
-      if(ok){
-        r.denom++; r.slotDen++; r.groupDen[g]++; r.nightDen++; r.nightGDen[ng]++;
-        if(s.assign['16:30']!==w.id && (s.fixed||{})['17:30']!==w.id){ r.patrolDen++; r.patrolGDen[mg]++; }
-      }
-      if(wk && (gate.A===w.id || !gateIds.includes(w.id)) && !outing.includes(w.id)) r.pDen++;   // 위병조장A 날은 대상일(1h 침해), B 날은 제외
-      if(ok && isGeneralW(w)){ if(wk){ r.gate.A.den++; r.gate.B.den++; } else r.gate.H.den++; }
-    });
-    AS.forEach(slot=>{
-      const id = DAY_SLOTS.includes(slot) ? (s.assign||{})[slot] : (s.fixed||{})[slot];
-      const r = id && st[id]; if(!r || exempt.includes(id)) return;   // 야간 상황병의 고정 CCTV(10:30, 겸임 시 주간 고정칸)와 면제일(전날 야간 상황병이 다음날 주간 상황병인 경우 주간 고정칸)은 세지 않는다
-      r.tieDay[slot]=ds;
-      if(slot==='06:30') r.rotAllNum++;
-      if(okReset[id]){ r.slotNum[slot]++; r.groupNum[g]++; r.slotGNum[g][slot]++; r.slotLast[slot]=ds; }
-      addH(id, slot==='17:30' ? 1+DB.settings.patrolBonus : slotHours(slot));
-      if(pm[slot]){ r.pHours += pm[slot]; r.pLast = ds; r.pSlot[slot] = (r.pSlot[slot]||0)+1; }
-    });
-    NIGHT_BUNCHO.forEach(b=>{
-      const id = s.night && s.night[b.id], r = id && st[id]; if(!r) return;
-      r.tieNight[b.id]=ds; addH(id, NIGHT_HOURS2);
-      if(okReset[id]){ r.nightNum++; r.nightGNum[ng]++; r.bunchoNum[b.id]++; }
-    });
-    if(s.patrolExtra && st[s.patrolExtra]){
-      const r = st[s.patrolExtra];
-      r.tiePatrol=ds; addH(s.patrolExtra, DB.settings.patrolBonus);
-      if(okReset[s.patrolExtra]){ r.patrolNum++; r.patrolGNum[mg]++; }
-      if(pm.P){ r.pHours += pm.P; }
-    }
-    Object.entries(gate).forEach(([k,id])=>{
-      const r = id && st[id]; if(!r) return;
-      const q = r.gate[k==='A'?'A': k==='H'?'H':'B']; q.last=ds; addH(id, v2GateHours(k, ds));   // 예전 표의 C는 B로
-      if(okReset[id]) q.num++;
-      if(k==='A' && wk){ r.pHours += v2GateALoss(ds); r.pLast = ds; }   // 위병조장A: 개인정비시간 침해(월~목 1h, 금 1.5h)
-    });
-    mess.forEach(id=>{ if(st[id]){ st[id].messNum[xg]++; st[id].messLast=ds; addH(id, v2MessHours(ds)); } });
-    if(s.situationId && st[s.situationId] && okReset[s.situationId]) st[s.situationId].sitCnt++;
-  }
-  return st;
-}
 /* 그 표에서 CCTV 전부 면제되는 사람 — 당일 상황병, 전날 상황병(전환 당일은 전날 당직하사도) */
 function v2Exempt(s){ return [s.situationId, s.prevSituationId, s.prevDutyId].filter(Boolean); }
-
-/* ---------- 위병조장·배식조 선발 ----------
-   t = {ds, wh, out:Set(그날 못 서는 사람), prevNight:Set|null(모르면 null — 대신 전날 야간에서 뺀다),
-        outing:Set, slotCtx, today:{date,gate,messIds}|null(통계에 아직 없는 '오늘 표' — 다음날 몫을 뽑을 때)} */
-const _ord = id => DB.workers.findIndex(w=>w.id===id);
-const _rankCmp = (a,b)=> (a.rate-b.rate) || (a.rate2-b.rate2) || (a.last<b.last?-1:a.last>b.last?1:0) || (a.ord-b.ord);
-function v2GateStat(stats, t, wid, grp){
-  const q = (stats[wid]||{gate:{}}).gate[grp] || {num:0,den:0,last:''};
-  let num=q.num, den=q.den, last=q.last;
-  if(t.today){
-    const tg = t.today.gate||{}, tw = !('H' in tg);
-    if((grp==='H') !== tw) den++;
-    const mine = grp==='A' ? tg.A===wid : grp==='H' ? tg.H===wid : (tg.B===wid || tg.C===wid);
-    if(mine){ num++; last=t.today.date; }
-  }
-  return {num, den, last};
-}
-function v2PickGate(kind, t, taken, stats){ const r=v2GateRank(kind, t, taken, stats); return r.length ? r[0].id : null; }
-function v2PickMess(t, taken, stats){ const r=v2MessRank(t, taken, stats); return r.length ? r[0].id : null; }
-function v2GateRank(kind, t, taken, stats){
-  const grp = kind==='A' ? 'A' : kind==='H' ? 'H' : 'B', cfg = v2cfg();
-  let pool = activeWorkers().filter(w=> isGeneralW(w) && w.id!==v2NavId() && !inInactive(w, t.ds) && !t.out.has(w.id) && !taken.has(w.id)
-    && !(t.prevNight && t.prevNight.has(w.id))                   // 전날 야간자 불가(A·B·주말 모두)
-    && !sabbathOff(w, t.ds)                                       // 안식교: 토요일 위병조장 불가
-    && !(kind==='A' && t.outing.has(w.id))                        // 외출자는 A 불가
-    && !(t.slotCtx && mealBlockedBySlotEx(t.slotCtx, w.id)));
-  const far = (last, gap)=> !last || dayDiff(last, t.ds) >= gap;
-  const anyLast = id => ['A','B','H'].map(g=>v2GateStat(stats, t, id, g).last).sort().pop();
-  const gap = grp==='A' ? cfg.gapA : grp==='H' ? cfg.gapH : cfg.gapB;
-  [w=> far(v2GateStat(stats, t, w.id, grp).last, gap), w=> far(anyLast(w.id), cfg.gapAny)]
-    .forEach(f=>{ const nx=pool.filter(f); if(nx.length) pool=nx; });
-  return pool.map(w=>{ const q=v2GateStat(stats, t, w.id, grp);
-    return {id:w.id, rate: q.den>0 ? q.num/q.den : 0, rate2:0, last:q.last, ord:_ord(w.id), num:q.num, den:q.den}; }).sort(_rankCmp);
-}
-function v2MessRank(t, taken, stats){
-  const xg = messGroup(t.ds, t.wh), tm = t.today ? (t.today.messIds||[]) : [];
-  const txg = t.today ? messGroup(t.today.date, t.today.workHoliday) : null;
-  let pool = activeWorkers().filter(w=> w.canXmess && !(w.id===v2NavId() && dayGroup(t.ds, t.wh)!=='weekend') && !sabbathOff(w, t.ds) && !inInactive(w, t.ds) && !t.out.has(w.id) && !taken.has(w.id)
-    && !(t.prevNight && t.prevNight.has(w.id)));   // 전날 야간자는 배식조 불가(다음날 몫은 오늘 야간에서 빼서 지킨다)
-  [w=> !t.prevMess.has(w.id)]   // 이틀 연속 금지 (후보 없을 때만 완화)
-    .forEach(f=>{ const nx=pool.filter(f); if(nx.length) pool=nx; });
-  return pool.map(w=>{ const q=stats[w.id]; const mine = tm.includes(w.id);
-    const n = k => q.messNum[k] + (mine && txg===k ? 1 : 0), d = k => q.messDen[k] + (txg===k ? 1 : 0);
-    const tn = n('weekday')+n('sat')+n('sun'), td = d('weekday')+d('sat')+d('sun');
-    return {id:w.id, rate: d(xg)>0 ? n(xg)/d(xg) : 0, rate2: td>0 ? tn/td : 0, last: mine ? t.today.date : q.messLast, ord:_ord(w.id), num:n(xg), den:d(xg)}; }).sort(_rankCmp);
-}
-
-/* ---------- v2 일일 생성 ----------
-   input: date, workHoliday, nextWorkHoliday, situationId, nextSituationId,
-          gate/nextGate({A,B,C}|{H} — 없으면 자동), messIds/nextMessIds(없으면 자동), outing[],
-          dayEx, nightEx, bothEx, slotEx, nextOff[](다음날 못 서는 사람 — 없으면 사전등록으로 판단) */
-function generateDay2(input){
-  const ds = input.date, nds = addDays(ds,1), prev = DB.schedules[addDays(ds,-1)], prev2 = DB.schedules[addDays(ds,-2)];
-  const wh = !!input.workHoliday, nwh = !!input.nextWorkHoliday;
-  const warnings = [];
-  const ctx = {
-    date:ds, workHoliday:wh, nextWorkHoliday:nwh,
-    situationId: input.situationId || (prev ? prev.nextSituationId : null) || null,
-    nextSituationId: input.nextSituationId || null,
-    prevSituationId: prev ? (prev.situationId||null) : (input.prevSituationId||null),
-    prevDutyId: prev && !prev.v2 ? (prev.dutyId||null) : null,   // 전환 당일만: 전날(구 방식) 당직하사
-    // 주간 상황병(평일만) — situationId는 야간(당직) 상황병, 주말·휴일은 한 명(situationId)이 종일
-    daySitId: input.daySitId || (prev && prev.v2 ? prev.nextDaySitId : null) || null,
-    nextDaySitId: input.nextDaySitId || null,
-    dayEx: input.dayEx||[], nightEx: input.nightEx||[], bothEx: input.bothEx||[],
-    slotEx: normSlotEx(input.slotEx, true), outing: input.outing||[]
-  };
-  applySabbathRules(ds, ctx);   // 안식교: 토요일 07:30~14:30 열외
-  const wk = dayGroup(ds, wh)!=='weekend';
-  if(!wk) ctx.outing = [];
-  if(!wk){ if(!ctx.situationId) ctx.situationId=ctx.daySitId; ctx.daySitId=null; }   // 주말·휴일: 상황병 한 명(야간 상황병과 같은 규칙)
-  if(dayGroup(nds, nwh)==='weekend'){ if(!ctx.nextSituationId) ctx.nextSituationId=ctx.nextDaySitId; ctx.nextDaySitId=null; }
-  if(ctx.daySitId===ctx.situationId) ctx.daySitId = ctx.situationId;   // 주간·야간 같은 사람
-  ctx.outing.forEach(id=>{ ctx.slotEx[id] = [...new Set([...(ctx.slotEx[id]||[]), ...outingSlots(ds)])]; });
-  const allStats = buildStats2(ds);                                   // 위병조장·배식조 선발(텀·배정률)
-  const stats = ctx.stats = buildStats2(ds, null, v2DayType(ds, wh));   // CCTV 칸: 평일은 평일끼리, 주말·휴일은 주말·휴일끼리
-  ctx._nightH = NIGHT_HOURS2;
-  ctx._dayGrp = dayGroup(ds, wh); ctx._nightGrp = nightGroup(ds, nwh);
-  const prevNight = new Set(prev && prev.night ? Object.values(prev.night).filter(Boolean) : []);
-  const twoConsec = new Set(prev2 && prev2.night ? Object.values(prev2.night).filter(id=> id && prevNight.has(id)) : []);
-  ctx._prevNight = prevNight; ctx._twoConsec = twoConsec;
-  const exempt = v2Exempt(ctx);
-  const okW = id => { const w=W(id); return !!w && w.active && !inInactive(w, ds); };
-
-  /* 1) 오늘 위병조장 → 배식조 (전날 표에서 정해진 사람이 오늘 못 서면 다시 뽑는다) */
-  const tToday = {ds, wh, out:new Set([...exempt, ...ctx.bothEx, ...ctx.dayEx, ctx.daySitId].filter(Boolean)), prevNight, outing:new Set(ctx.outing),
-                  slotCtx:ctx, today:null, prevMess:new Set(prev && prev.v2 ? (prev.messIds||[]) : [])};
-  const kinds = wk ? ['A','B'] : ['H'];
-  const gate = {}, taken = new Set();
-  const preGate = Object.assign({}, prev && prev.v2 ? prev.nextGate : null, input.gate);   // 직접 지정 > 전날 표에서 정해진 사람
-  kinds.forEach(k=>{ const id=preGate[k];
-    if(id && okW(id) && !tToday.out.has(id) && !taken.has(id) && !(k==='A' && tToday.outing.has(id))){ gate[k]=id; taken.add(id); } });
-  kinds.forEach(k=>{ if(gate[k]) return;
-    gate[k] = v2PickGate(k, tToday, taken, allStats);
-    if(gate[k]) taken.add(gate[k]); else warnings.push('위병조장'+(k==='H'?'':k)+' 후보 없음 — 미배정.'); });
-  const gateIds = Object.values(gate).filter(Boolean);
-  const messIds = [];
-  (input.messIds||[]).concat(prev && prev.v2 ? (prev.nextMessIds||[]) : []).forEach(id=>{
-    if(id && messIds.length<2 && okW(id) && !tToday.out.has(id) && !taken.has(id)){ messIds.push(id); taken.add(id); } });
-  while(messIds.length<2){ const id=v2PickMess(tToday, taken, allStats); if(!id) break; messIds.push(id); taken.add(id); }
-  if(messIds.length<2) warnings.push('배식조 후보가 부족합니다('+messIds.length+'/2).');
-
-  /* 2) 다음날 위병조장 → 배식조 (오늘 야간에서 빼야 하므로 야간 배정 전에 정한다) */
-  const nextOff = input.nextOff || prebookOn(nds).filter(p=> p.kind!=='duty' && p.kind!=='situation' && p.kind!=='sitday').map(p=>p.wid);
-  const tNext = {ds:nds, wh:nwh, out:new Set([ctx.situationId, ctx.nextSituationId, ctx.nextDaySitId, ...nextOff].filter(Boolean)), prevNight:null,
-                 outing:new Set(), slotCtx:null, today:{date:ds, workHoliday:wh, gate, messIds}, prevMess:new Set(messIds)};
-  const nKinds = dayGroup(nds, nwh)!=='weekend' ? ['A','B'] : ['H'];
-  const nextGate = {}, nTaken = new Set();
-  nKinds.forEach(k=>{ const id=(input.nextGate||{})[k]; if(id){ nextGate[k]=id; nTaken.add(id); } });
-  nKinds.forEach(k=>{ if(nextGate[k]) return; nextGate[k] = v2PickGate(k, tNext, nTaken, allStats); if(nextGate[k]) nTaken.add(nextGate[k]); });
-  const nextMessIds = (input.nextMessIds||[]).filter(Boolean).slice(0,2); nextMessIds.forEach(id=>nTaken.add(id));
-  while(nextMessIds.length<2){ const id=v2PickMess(tNext, nTaken, allStats); if(!id) break; nextMessIds.push(id); nTaken.add(id); }
-
-  /* 3) 후보 풀 */
-  const navId=v2NavId(), navWd=!!navId && dayGroup(ds,wh)!=='weekend';   // 운항병: 평일 주간은 고정칸만, 야간은 지정한 날만
-  const fullOut = new Set([...exempt, ...ctx.bothEx, ...messIds]);
-  const elig = baseEligible(ds).map(w=>w.id).filter(id=> !fullOut.has(id));
-  const daySit = ctx.daySitId;   // 주간 상황병: 고정칸(월~목 14:30, 금 13:30) 외 주간·저녁 제외, 21:30·야간은 가능
-  const dayCand = elig.filter(id=> !gateIds.includes(id) && !ctx.dayEx.includes(id) && !(navWd && id===navId) && id!==daySit);
-  const eveCand = elig.filter(id=> !gateIds.includes(id) && id!==daySit);
-  const nightOut = new Set([ctx.nextSituationId, ctx.nextDaySitId, nextGate.A, nextGate.B, nextGate.H, ...nextMessIds, ...ctx.nightEx].filter(Boolean));
-  const nightCand = elig.filter(id=> !gateIds.includes(id) && !nightOut.has(id) && id!==navId);
-  const gateNight = [gate.A, gate.B, gate.H].filter(id=> id && elig.includes(id) && !nightOut.has(id));   // 부족 시에만 야간 투입(평일 A·B는 야간이 빌 때만)
-
-  /* 4) 유조차 운전병(정) 부분근무 — 기존 규칙 그대로 */
-  const fuelPb = fuelTruckOn(ds);
-  const fuelW = fuelPb && ctx.bothEx.includes(fuelPb.wid) ? activeWorkers().find(w=> w.id===fuelPb.wid && !inInactive(w, ds)) : null;
-  const fuelDay = {}; let fuelNight = null;
-  if(fuelW && !exempt.includes(fuelW.id)){
-    const allow = fuelAllowedOn(ds, wh), fr = stats[fuelW.id];
-    if(allow.night && !prevNight.has(fuelW.id) && !nightOut.has(fuelW.id)){
-      const free = [1,2,3,4].filter(b=> !slotExcluded(ctx, fuelW.id, 'N'+b));
-      if(free.length) fuelNight = {bunchoId: free.reduce((a,b)=> fr.bunchoNum[b] < fr.bunchoNum[a] ? b : a, free[0])};
-    }
-    const open = allow.day.filter(sl=> !slotExcluded(ctx, fuelW.id, sl));
-    if(open.length){
-      const k = sl => (fr.slotGNum[ctx._dayGrp][sl]||0)*2 + (fr.slotNum[sl]||0)*0.5;
-      fuelDay[open.reduce((a,b)=> k(b) < k(a) ? b : a, open[0])] = fuelW.id;
-    }
-  }
-  ctx.fuelId = (fuelNight || Object.keys(fuelDay).length) ? fuelW.id : null;
-
-  /* 4-1) 운항병 사전배정 — 평일 고정칸(설정의 운항병 고정 시간), 금·토 중 주 1회 야간(금·토 균등, 가장 덜 선 번초) */
-  let navNight=null; const navDay={};
-  if(navId && elig.includes(navId) && !gateIds.includes(navId)){
-    if(navWd && !ctx.dayEx.includes(navId)) navFixedDaySlots(ds,wh).forEach(sl=>{ if(!slotExcluded(ctx,navId,sl) && !fuelDay[sl]) navDay[sl]=navId; });
-    const d=dow(ds);
-    if((d===5||d===6) && !prevNight.has(navId) && !nightOut.has(navId)){
-      const take = d===5 ? (b=>b.fri<=b.sat)(navNightBalance(navId)) : !(prev && prev.night && Object.values(prev.night).includes(navId));
-      if(take){ const bn=((stats[navId]||{}).bunchoNum)||{1:0,2:0,3:0,4:0};
-        const open=[1,2,3,4].filter(b=> !slotExcluded(ctx,navId,'N'+b) && !(fuelNight&&fuelNight.bunchoId===b));
-        if(open.length) navNight={bunchoId: open.reduce((a,b)=> (bn[b]||0)<(bn[a]||0)?b:a, open[0])}; }
-    }
-  }
-  /* 5) 개인정비 칸 순번 배정 — 평균 개인정비 CCTV 시간이 가장 적은 사람부터 뽑고, 그 사람이 가장 덜 선 칸에 넣는다.
-        같은 사람 두 칸은 후보가 모자랄 때만(2차). */
-  const strict = pStrictSlots(ds, wh).filter(sl=> !fuelDay[sl]), pm = pHoursMap(ds, wh);
-  const pre = {}, occ = {}, todayP = {};
-  const candOf = sl => (DAY_SLOTS.includes(sl) ? dayCand : eveCand).filter(id=> !slotExcluded(ctx, id, sl) && !v2SitBarred(id, ds, wh, sl));
-  for(let pass=0; pass<2; pass++){
-    for(;;){
-      const free = strict.filter(sl=> !pre[sl]); if(!free.length) break;
-      const people = [...new Set(free.flatMap(candOf))].filter(id=> pass===1 || !occ[id]).map(id=>{ const r=stats[id];
-        return {id, rate: ((r.pHours||0)+(todayP[id]||0)) / Math.max(1, r.pDen), rate2:0, last:r.pLast, ord:_ord(id)}; }).sort(_rankCmp);
-      let done=false;
-      for(const p of people){
-        const opts = free.filter(sl=> candOf(sl).includes(p.id) && !(occ[p.id] && adjacent(occ[p.id], [sl])));
-        if(!opts.length) continue;
-        const c = sl => stats[p.id].pSlot[sl]||0;
-        const sl = opts.reduce((a,b)=> c(b) < c(a) ? b : a, opts[0]);
-        pre[sl]=p.id; occ[p.id]=(occ[p.id]||[]).concat(sl); todayP[p.id]=(todayP[p.id]||0)+pm[sl]; done=true; break;
-      }
-      if(!done) break;
-    }
-  }
-  Object.entries(navDay).forEach(([sl,id])=>{ pre[sl]=id; occ[id]=(occ[id]||[]).concat(sl); });   // 운항병 고정칸(개인정비 칸 순번과는 무관)
-  if(wk){ const sf={}, canFix=(id,sl)=> !ctx.dayEx.includes(id) && !ctx.bothEx.includes(id) && !slotExcluded(ctx,id,sl);   // 주간 열외(신검 등)·시간대 열외면 고정 CCTV를 넣지 않는다
-    if(ctx.situationId && canFix(ctx.situationId,'10:30')) sf['10:30']=ctx.situationId; if(daySit && canFix(daySit,v2DaySitSlot(ds))) sf[v2DaySitSlot(ds)]=daySit;   // 상황병 고정 CCTV(평일)
-    Object.entries(sf).forEach(([sl,id])=>{ if(fuelDay[sl]) delete fuelDay[sl]; pre[sl]=id; occ[id]=(occ[id]||[]).concat(sl); }); }
-  if(navNight) occ[navId]=(occ[navId]||[]).concat(NIGHT_BUNCHO.find(b=>b.id===navNight.bunchoId).slots);
-  ctx._fixedSlotsByWorker = cloneSlotMap(occ);
-  ctx._todayHours = {}; ctx._todayCount = {};
-  Object.entries(pre).forEach(([sl,id])=>{
-    ctx._todayHours[id]=(ctx._todayHours[id]||0) + (sl==='17:30' ? 1+DB.settings.patrolBonus : 1);
-    ctx._todayCount[id]=(ctx._todayCount[id]||0)+1;
-  });
-  gateIds.forEach(id=>{ const k=Object.keys(gate).find(x=>gate[x]===id); ctx._todayHours[id]=v2GateHours(k, ds); ctx._todayCount[id]=1; });
-  if(navNight){ ctx._todayHours[navId]=(ctx._todayHours[navId]||0)+NIGHT_HOURS2; ctx._todayCount[navId]=(ctx._todayCount[navId]||0)+1; }
-
-  /* 6) 변수·도메인 — 나머지 주간 칸 + 나머지 저녁 칸(일반 배정) + 야간 번초 */
-  const taken2 = new Set([...Object.keys(pre), ...Object.keys(fuelDay)]);
-  const vars = DAY_SLOTS.concat(EVENING).filter(sl=> !taken2.has(sl)).map(key=>({type:'day', key}))
-    .concat(NIGHT_BUNCHO.filter(b=> !(fuelNight && fuelNight.bunchoId===b.id) && !(navNight && navNight.bunchoId===b.id)).map(b=>({type:'night', bunchoId:b.id})));
-  const eve2130 = daySit && elig.includes(daySit) ? eveCand.concat([daySit]) : eveCand;   // 주간 상황병은 저녁 중 21:30만
-  const buildDomains = extra => vars.map(v=>{
-    const base = v.type==='night' ? nightCand.concat(extra) : DAY_SLOTS.includes(v.key) ? dayCand : v.key==='21:30' ? eve2130 : eveCand;
-    return base.filter(id=> !slotExcluded(ctx, id, exUnitOf(v)));
-  });
-  // 저녁 칸은 한 사람 하루 한 칸(불가피할 때만 완화)
-  const preEve = new Set(Object.values(pre));
-  ctx._extraOk = (v, wid, assign, ig)=>{
-    if(!ctx._eveOnce || v.type!=='day' || !EVENING.includes(v.key)) return true;
-    if(preEve.has(wid)) return false;
-    for(const k in assign){ if(assign[k]===wid && k!=='D'+v.key && k[0]==='D' && EVENING.includes(k.slice(1)) && !(ig && ig.includes(k))) return false; }
-    return true;
-  };
-  const keyOf = v => v.type==='day' ? 'D'+v.key : 'N'+v.bunchoId;
-  function run(doms, eveOnce){
-    ctx._eveOnce = eveOnce;
-    let a, tier;
-    for(tier=1; tier<=4; tier++){
-      const r = solve(vars, doms, ctx, tier, prevNight);
-      if(r.ok){ a=r.assign; break; }
-      if(tier===4){ a=greedyFill(vars, doms, ctx, prevNight, r.assign||{}); tier=5; break; }
-    }
-    a = dropNeedlessConsecNights(vars, doms, ctx, a, prevNight);
-    a = localImprove(vars, doms, ctx, a, prevNight);
-    const nk = vars.filter(v=>v.type==='night').map(v=>a[keyOf(v)]);
-    return {assign:a, tier, eveOnce,
-      unfilled: vars.filter(v=> !a[keyOf(v)]).length,
-      triple: nk.filter(id=> id && twoConsec.has(id)).length,
-      consec: nk.filter(id=> id && prevNight.has(id)).length};
-  }
-  const better = (x, y)=> (x.unfilled-y.unfilled) || (x.triple-y.triple) || (x.consec-y.consec);   // <0 이면 x가 낫다
-  let best = run(buildDomains([]), true);
-  if(best.unfilled){ const r=run(buildDomains([]), false); if(better(r,best)<0) best=r; }
-  // 당일 위병조장을 야간 후보에 넣어 다시 푼다 — 평일 A·B는 연속 야간까지 써도 번초가 빌 때만, 주말·휴일 위병조장은 연속 야간을 피할 때도
-  if(gateNight.length && (best.unfilled || (!wk && best.consec))){
-    const r=run(buildDomains(gateNight), best.eveOnce); if(wk ? r.unfilled<best.unfilled : better(r,best)<0) best=r;
-  }
-  const result = best.assign;
-
-  /* 7) 결과 조립 — 주간은 assign, 저녁은 fixed(기존 화면 구조와 같은 자리), 야간은 night */
-  const assign={}, fixed={}, night={};
-  DAY_SLOTS.forEach(sl=>{ assign[sl] = pre[sl] || fuelDay[sl] || result['D'+sl] || null; });
-  EVENING.forEach(sl=>{ fixed[sl] = pre[sl] || result['D'+sl] || null; });
-  NIGHT_BUNCHO.forEach(b=>{ night[b.id] = (fuelNight && fuelNight.bunchoId===b.id) ? fuelW.id : (navNight && navNight.bunchoId===b.id) ? navId : (result['N'+b.id]||null); });
-  DAY_SLOTS.forEach(sl=>{ if(!assign[sl]) warnings.push('주간 '+sl+' 미배정'); });
-  EVENING.forEach(sl=>{ if(!fixed[sl]) warnings.push('저녁 '+sl+' 미배정'); });
-  [1,2,3,4].forEach(b=>{ if(!night[b]) warnings.push('야간 '+b+'번초 미배정'); });
-  { const nk = Object.values(night).filter(Boolean), c = nk.filter(id=>prevNight.has(id)), t3 = c.filter(id=>twoConsec.has(id));
-    if(t3.length) warnings.push('완화: 인원 부족으로 야간 3일 연속 배정(불가피) — '+t3.map(nameOf).join(', '));
-    else if(c.length) warnings.push('완화: 인원 부족으로 야간 연속 배정(전날 야간자 재투입) — '+c.map(nameOf).join(', '));
-    if(nk.some(id=>gateIds.includes(id))) warnings.push('야간 후보 부족 — 위병조장 인원을 야간 번초에 투입.'); }
-
-  /* 8) 17:00 추가 순찰 — 16:30·17:30 근무자와 외출자 제외, 순찰 배정률 낮은 순 */
-  const pg = mealGroup(ds, wh);
-  const pc = dayCand.filter(id=> id!==assign['16:30'] && id!==fixed['17:30'] && !ctx.outing.includes(id) && !slotExcluded(ctx, id, PATROL_SLOT) && !v2SitBarred(id, ds, wh, 'P'))
-    .map(id=>{ const r=stats[id];
-      return {id, sc: DB.settings.weights.patrolRate*rate(r.patrolGNum[pg], r.patrolGDen[pg]) + DB.settings.weights.avgHours*avgHours(r)*0.4
-                      + (isRecruit(W(id)) ? DB.settings.weights.recruitBias : 0), last:r.tiePatrol||''}; })
-    .sort((a,b)=> (a.sc-b.sc) || lastCmp(a,b));
-
-  return {
-    date:ds, v2:true, workHoliday:wh, nextWorkHoliday:nwh,
-    situationId:ctx.situationId, nextSituationId:ctx.nextSituationId, prevSituationId:ctx.prevSituationId, prevDutyId:ctx.prevDutyId,
-    daySitId:ctx.daySitId, nextDaySitId:ctx.nextDaySitId,
-    gate, nextGate, messIds, nextMessIds, outing:ctx.outing,
-    dayEx:ctx.dayEx, nightEx:ctx.nightEx, bothEx:ctx.bothEx, slotEx:ctx.slotEx, fuelId:ctx.fuelId,
-    assign, night, fixed, patrolExtra: pc.length ? pc[0].id : null, warnings, tier:best.tier,
-    activeIds: activeWorkers().map(w=>w.id), generatedAt:new Date().toISOString()
-  };
-}
-
-/* ---------- v2 검증 — {hard:[절대 위반], soft:[완화·미배정]} ---------- */
-function validateSchedule2(s){
-  const hard=[], soft=[], prev=DB.schedules[addDays(s.date,-1)], prev2=DB.schedules[addDays(s.date,-2)];
-  const assign=s.assign||{}, fixed=s.fixed||{}, night=s.night||{}, gate=s.gate||{}, mess=s.messIds||[];
-  const prevNight = new Set(prev && prev.night ? Object.values(prev.night).filter(Boolean) : []);
-  const gateIds = Object.values(gate).filter(Boolean), exempt = v2Exempt(s);
-  const fuel = fuelAllowedKey(s), wkd2 = dayGroup(s.date, s.workHoliday)!=='weekend';
-  const occ = {}, cells = [];   // cells: [key, 단위, wid, 슬롯들]
-  DAY_SLOTS.forEach(sl=>{ if(assign[sl]) cells.push(['D:'+sl, sl, assign[sl], [sl]]); else soft.push('주간 '+sl+' 미배정'); });
-  EVENING.forEach(sl=>{ if(fixed[sl]) cells.push(['E:'+sl, sl, fixed[sl], [sl]]); else soft.push('저녁 '+sl+' 미배정'); });
-  NIGHT_BUNCHO.forEach(b=>{ if(night[b.id]) cells.push(['N:'+b.id, 'N'+b.id, night[b.id], b.slots]); else soft.push('야간 '+b.id+'번초 미배정'); });
-  cells.forEach(([key, unit, wid, slots])=>{
-    const n = nameOf(wid), isN = key[0]==='N', isD = key[0]==='D', lab = repairKeyLabel(isD||isN ? key : 'D:'+unit);
-    const fuelOk = fuel && fuel.wid===wid && fuel.key===key;
-    if(occ[wid] && adjacent(occ[wid], slots)) hard.push(n+': 인접 슬롯 연속근무('+lab+')');
-    if(isN && cells.some(c=> c[0]!==key && c[0][0]==='N' && c[2]===wid)) hard.push(n+': 이중 야간 금지');
-    occ[wid] = (occ[wid]||[]).concat(slots);
-    const sitFix = wkd2 && ((wid===s.situationId && key==='D:10:30') || (wid===s.daySitId && key==='D:'+v2DaySitSlot(s.date)));   // 상황병 고정 CCTV(전날 야간 상황병이 다음날 주간 상황병이어도 주간 고정칸은 선다)
-    if(exempt.includes(wid) && !sitFix) hard.push(n+': 상황병 면제일인데 '+lab+' 배정');
-    if(wid===s.daySitId && wid!==s.situationId && !(key==='D:'+v2DaySitSlot(s.date) || key==='E:21:30' || isN)) hard.push(n+': 주간 상황병인데 '+lab+' 배정');
-    if((s.bothEx||[]).includes(wid) && !fuelOk) hard.push(n+': 전체열외인데 '+lab+' 배정');
-    if(mess.includes(wid)) hard.push(n+': 배식조인데 '+lab+' 배정');
-    if(!isN && gateIds.includes(wid)) hard.push(n+': 당일 위병조장인데 '+lab+' 배정');
-    if(isN && gate.A===wid) hard.push(n+': 위병조장A인데 야간 배정');
-    if(isD && (s.dayEx||[]).includes(wid) && !fuelOk) hard.push(n+': 주간열외인데 '+lab+' 배정');
-    if(isN && (s.nightEx||[]).includes(wid)) hard.push(n+': 야간열외인데 '+lab+' 배정');
-    if(slotExcluded(s, wid, unit) && !fuelOk) hard.push(n+': 시간대 열외인데 '+lab+' 배정');
-    if(isD && MORNING_AFTER_NIGHT.includes(unit) && prevNight.has(wid)) hard.push(n+': 전날 야간자인데 '+unit+' 배정');
-    if(!isN && v2SitBarred(wid, s.date, s.workHoliday, unit)) soft.push(n+': 상황병인데 개인정비 칸 '+unit+' 배정');
-    if(isN){
-      const ng = s.nextGate||{};
-      if(wid===s.nextSituationId) hard.push(n+': 다음날 상황병인데 야간 배정');
-      if(wid===s.nextDaySitId) hard.push(n+': 다음날 주간 상황병인데 야간 배정');
-      if([ng.A, ng.B, ng.H].includes(wid)) hard.push(n+': 다음날 위병조장(A·B·주말)인데 야간 배정');
-      if((s.nextMessIds||[]).includes(wid)) hard.push(n+': 다음날 배식조인데 야간 배정');
-      if(prevNight.has(wid)) soft.push(n+': 야간 연속');
-      if(prevNight.has(wid) && prev2 && Object.values(prev2.night||{}).includes(wid)) soft.push(n+': 야간 3일 연속');
-      if(gateIds.includes(wid)) soft.push(n+': 위병조장 야간 투입');
-    }
-  });
-  ['A','B','H'].forEach(k=>{ if(gate[k] && prevNight.has(gate[k])) hard.push(nameOf(gate[k])+': 전날 야간자인데 위병조장'+(k==='H'?'':k)); });
-  gateIds.forEach(id=>{
-    if(mess.includes(id)) hard.push(nameOf(id)+': 위병조장·배식조 겹침');
-    if(exempt.includes(id) || id===s.situationId) hard.push(nameOf(id)+': 상황병 면제일인데 위병조장');
-    if(W(id) && !isGeneralW(W(id))) hard.push(nameOf(id)+': 일반병이 아닌데 위병조장');
-  });
-  if(gate.A && (s.outing||[]).includes(gate.A)) hard.push(nameOf(gate.A)+': 외출자인데 위병조장A');
-  gateIds.concat(mess).forEach(id=>{ if(sabbathOff(W(id), s.date)) soft.push(nameOf(id)+': 안식교인데 토요일 위병조장·배식조'); });
-  mess.forEach(id=>{
-    if(exempt.includes(id)) hard.push(nameOf(id)+': 상황병 당일·다음날인데 배식조');
-    if(id===s.daySitId) hard.push(nameOf(id)+': 주간 상황병인데 배식조');
-    if(prevNight.has(id)) hard.push(nameOf(id)+': 전날 야간자인데 배식조');
-    if(prev && prev.v2 && (prev.messIds||[]).includes(id)) soft.push(nameOf(id)+': 배식조 이틀 연속');
-  });
-  const noFix = id => (s.dayEx||[]).includes(id) || (s.bothEx||[]).includes(id);
-  if(wkd2 && s.situationId && !noFix(s.situationId) && !slotExcluded(s, s.situationId, '10:30') && assign['10:30']!==s.situationId) soft.push('야간 상황병('+nameOf(s.situationId)+') 10:30 고정 아님');
-  if(wkd2 && s.daySitId && !noFix(s.daySitId) && !slotExcluded(s, s.daySitId, v2DaySitSlot(s.date)) && assign[v2DaySitSlot(s.date)]!==s.daySitId) soft.push('주간 상황병('+nameOf(s.daySitId)+') '+v2DaySitSlot(s.date)+' 고정 아님');
-  if(s.patrolExtra && v2SitBarred(s.patrolExtra, s.date, s.workHoliday, 'P')) soft.push(nameOf(s.patrolExtra)+': 상황병인데 금요일 추가순찰 배정');
-  { const nv=v2NavId(), wkd=dayGroup(s.date, s.workHoliday)!=='weekend';
-    if(nv){
-      const fx=navFixedDaySlots(s.date, s.workHoliday), nm=nameOf(nv);
-      if(wkd) DAY_SLOTS.forEach(sl=>{ if(assign[sl]===nv && !fx.includes(sl)) soft.push(nm+': 운항병인데 평일 고정칸 외 '+sl+' 배정'); });
-      if(Object.values(night).includes(nv) && ![5,6].includes(dow(s.date))) soft.push(nm+': 운항병인데 금·토 외 야간 배정');
-      if(gateIds.includes(nv)) soft.push(nm+': 운항병인데 위병조장 배정');
-      if(wkd && mess.includes(nv)) soft.push(nm+': 운항병인데 평일 배식조 배정');
-    } }
-  const wk = dayGroup(s.date, s.workHoliday)!=='weekend';
-  (wk ? ['A','B'] : ['H']).forEach(k=>{ if(!gate[k]) soft.push('위병조장'+(k==='H'?'':k)+' 미배정'); });
-  if(mess.length<2) soft.push('배식조 '+mess.length+'/2');
-  Object.entries(occ).forEach(([wid, sl])=>{ if(sl.filter(x=>EVENING.includes(x)).length>1) soft.push(nameOf(wid)+': 저녁 2칸'); });
-  return {hard:[...new Set(hard)], soft:[...new Set(soft)]};
-}
-
-/* ---------- v2 일괄 생성용 입력 — 사전등록·휴무일·전날 표에서 자동 구성 ---------- */
-function autoInputFor2(ds){
-  const prev=DB.schedules[addDays(ds,-1)], nds=addDays(ds,1), pb=prebookOn(ds);
-  const sitOf = (arr, k='situation') => { const e=arr.find(p=>p.kind===k); return e ? e.wid : null; };
-  const out = {
-    date:ds, outing:[], nightEx:[],
-    workHoliday: dayGroup(ds,false)==='weekend' || isHolidayDate(ds),
-    nextWorkHoliday: dayGroup(nds,false)==='weekend' || isHolidayDate(nds),
-    situationId: sitOf(pb) || (prev ? prev.nextSituationId : null) || null,
-    nextSituationId: sitOf(prebookOn(nds)) || null,
-    daySitId: sitOf(pb,'sitday') || (prev && prev.v2 ? prev.nextDaySitId : null) || null,
-    nextDaySitId: sitOf(prebookOn(nds),'sitday') || null,
-    dayEx: pb.filter(p=> p.kind==='exday' || (p.kind==='vacation' && ds===p.end)).map(p=>p.wid),
-    bothEx: pb.filter(p=> p.kind==='exboth' || (p.kind==='vacation' && ds<p.end)).map(p=>p.wid),
-  };
-  // 유조차 정·부: 그날 전체 열외. 상황병(전날·당일·다음날)으로 걸린 날은 부 운전병이 맡으므로 제외
-  const role = new Set([out.situationId, out.nextSituationId, out.daySitId, prev ? prev.situationId : null].filter(Boolean));
-  pb.filter(p=> p.kind==='fueltruck' || p.kind==='fuelsub').forEach(p=>{ if(!role.has(p.wid) && !out.bothEx.includes(p.wid)) out.bothEx.push(p.wid); });
-  return out;
-}
-
-/* ---------- v2 배정 이유 — explainAssignment와 같은 반환 모양 ---------- */
-function explainAssignment2(s, key){
-  const ds=s.date, who=schedKeyGet(s,key), wh=!!s.workHoliday;
-  const md = d => d ? Number(d.slice(5,7))+'/'+Number(d.slice(8)) : '없음';
-  const pc = (n,d)=> d>0 ? (Math.round(1000*n/d)/10)+'%' : '0%';
-  const o = {title:'', who, kind:'rank', lines:[], ranked:[], blocked:[]};
-  const prev=DB.schedules[addDays(ds,-1)], prev2=DB.schedules[addDays(ds,-2)];
-  const prevNight = new Set(prev && prev.night ? Object.values(prev.night).filter(Boolean) : []);
-  const gate=s.gate||{}, gateIds=Object.values(gate).filter(Boolean), mess=s.messIds||[], exempt=v2Exempt(s);
-  /* 순위 목록(list: 정렬된 [{id, reason}])에서 who의 위치를 문장으로 */
-  const finish = (list)=>{
-    const i = list.findIndex(e=>e.id===who);
-    if(!who) o.lines.push('빈 자리 (후보 '+list.length+'명).');
-    else if(i<0) o.lines.push(nameOf(who)+': 규칙상 후보 아님. 직접 지정했거나 인원 부족으로 완화 배정했습니다.');
-    else if(i===0) o.lines.push('후보 '+list.length+'명 중 1순위: '+list[0].reason+(list[1] ? ' (다음 '+nameOf(list[1].id)+': '+list[1].reason+')' : ''));
-    else o.lines.push('후보 '+list.length+'명 중 '+(i+1)+'순위: '+list[i].reason+'. 앞 순위는 다른 칸 배정 또는 조합 제한으로 빠졌습니다.');
-    list.forEach((e,k)=>{ if(e.id!==who) o.ranked.push({id:e.id, reason:e.reason, ahead: i>=0 && k<i}); });
-    return o;
-  };
-
-  { const nv=v2NavId(), k0=key[0];
-    if(nv && who===nv && ((k0==='D' && dayGroup(ds,wh)!=='weekend' && navFixedDaySlots(ds,wh).includes(key.slice(2))) || k0==='N')){
-      o.kind='rule'; o.title = k0==='N' ? key.slice(2)+'번초 (운항병)' : key.slice(2)+' (운항병 고정)';
-      o.lines=[k0==='N' ? '운항병은 금·토 중 주 1회 야간을 섭니다(금·토가 고르게, 가장 덜 선 번초).' : '운항병 평일 고정칸입니다([기본 설정]의 운항병 고정 시간).'];
-      return o;
-    } }
-  { const wkd = dayGroup(ds,wh)!=='weekend';
-    if(key==='sit' || key==='daySit'){
-      o.kind='rule';
-      if(key==='daySit'){ o.title='주간 상황병';
-        o.lines=['별도 순번(예약·직접 지정)으로 정합니다. 월~목 14:30, 금 13:30이 고정 CCTV이고, 그 외 주간·저녁 칸은 빠집니다(21:30·야간은 들어갈 수 있음). 전날 야간이 면제됩니다. 근무일로 세고 그날 CCTV도 카운트합니다.'];
-        if(who && who===s.situationId) o.lines.push('같은 날 야간 상황병도 맡아 야간 상황병 규칙(당일·다음날 면제, 근무일·카운트 제외)을 따릅니다.');
-      }else if(wkd){ o.title='야간(당직) 상황병';
-        o.lines=['별도 순번(예약·직접 지정)으로 정합니다. 10:30이 고정 CCTV이고(주간 상황병도 맡으면 주간 고정칸 월~목 14:30·금 13:30도), 전날 야간과 당일·다음날 CCTV가 면제됩니다. 당일·다음날은 근무일에서 빼고, 그날 고정 CCTV는 카운트하지 않습니다.']; }
-      else { o.title='상황병 (주말·휴일)';
-        o.lines=['주말·휴일은 한 명이 종일 맡습니다. 고정 CCTV 없이 전날 야간과 당일·다음날 CCTV가 면제되고, 당일·다음날은 근무일에서 뺍니다.']; }
-      return o;
-    }
-    if(wkd && who && ((key==='D:10:30' && who===s.situationId) || (key==='D:'+v2DaySitSlot(ds) && who===s.daySitId))){
-      o.kind='rule'; o.title=key.slice(2)+' (상황병 고정)';
-      o.lines=[key==='D:10:30' ? '야간(당직) 상황병의 고정 CCTV입니다. 카운트·근무일에 넣지 않습니다.' : (who===s.situationId ? '주간·야간 상황병을 함께 맡은 날의 고정 CCTV입니다. 카운트·근무일에 넣지 않습니다.' : '주간 상황병의 고정 CCTV입니다. 근무일로 세고 카운트에도 넣습니다.')];
-      return o;
-    } }
-  const rk = v2RoleKey(key);
-  if(rk){
-    const tds = rk.next ? addDays(ds,1) : ds, twh = rk.next ? !!s.nextWorkHoliday : wh;
-    const stats = buildStats2(tds);
-    const tg = rk.next ? (s.nextGate||{}) : gate, tm = rk.next ? (s.nextMessIds||[]) : mess;
-    const t = {ds:tds, wh:twh, prevNight: rk.next ? null : prevNight, outing:new Set(rk.next ? [] : (s.outing||[])), slotCtx:null, today:null,
-      out: new Set(rk.next ? [s.situationId, s.nextSituationId, s.nextDaySitId].filter(Boolean) : [...exempt, ...(s.bothEx||[]), ...(s.dayEx||[]), s.daySitId].filter(Boolean)),
-      prevMess: new Set(rk.next ? mess : (prev && prev.v2 ? (prev.messIds||[]) : []))};
-    if(rk.gate){
-      const k = rk.idx, order=['A','B','H'];
-      const taken = new Set(order.slice(0, order.indexOf(k)).map(x=>tg[x]).filter(Boolean));
-      o.title = (rk.next?'다음날 ':'')+'위병조장'+(k==='H'?'':k);
-      const cfg=v2cfg();
-      o.lines.push(k==='A' ? v2GateTime('A', tds)+'. 일반병 중 A 배정률(선 횟수 ÷ 대상 평일)이 낮은 순, 같으면 오래 안 선 순으로 뽑습니다. 전날 야간자·외출자는 제외합니다.'
-        : k==='H' ? '일반병 중 주말 배정률이 낮은 순으로 뽑습니다(평일 A·B와 별도 집계). 전날 야간자는 제외합니다.'
-        : v2GateTime('B', tds)+'. 일반병 중 B 배정률이 낮은 순, 같으면 오래 안 선 순으로 뽑습니다. 전날 야간자는 제외합니다.');
-      o.lines.push('텀: 같은 종류 '+(k==='A'?cfg.gapA:k==='H'?cfg.gapH:cfg.gapB)+'일, 위병조장 전체 '+cfg.gapAny+'일 안에 선 사람은 다른 후보가 있으면 뺍니다.');
-      const grp = k==='A'?'A':k==='H'?'H':'B';
-      return finish(v2GateRank(k, t, taken, stats).map(e=>({id:e.id, reason: grp+' '+e.num+'회/'+e.den+'일('+pc(e.num,e.den)+') · 마지막 '+md(e.last)})));
-    }
-    const taken = new Set([...Object.values(tg).filter(Boolean), ...tm.slice(0, rk.idx)]);
-    o.title = (rk.next?'다음날 ':'')+'배식조';
-    o.lines.push('[배식조 가능] 인원 중 해당 요일 구분(평일 / 토 / 일·휴일) 배정률 낮은 순 → 전체 배정률 → 오래 안 선 순으로 매일 2명 뽑습니다. 이틀 연속과 위병조장 중복은 피합니다.');
-    return finish(v2MessRank(t, taken, stats).map(e=>({id:e.id, reason:'배식 '+e.num+'회/'+e.den+'일('+pc(e.num,e.den)+') · 마지막 '+md(e.last)})));
-  }
-
-  /* 근무 칸: D:hh:mm 주간 · E:hh:mm 저녁 · N:b 번초 · P 17:00 순찰 — 같은 종류(평일 / 주말·휴일) 기록만 본다 */
-  const stats = buildStats2(ds, null, v2DayType(ds, wh));
-  o.lines.push((v2DayType(ds, wh)==='we' ? '주말·휴일' : '평일')+' 기록만 비교합니다(평일·주말 분리 집계).');
-  const ctx = {stats, _dayGrp:dayGroup(ds,wh), _nightGrp:nightGroup(ds,!!s.nextWorkHoliday), slotEx:s.slotEx||{}};
-  const isN = key[0]==='N', isP = key==='P', slot = isP ? PATROL_SLOT : isN ? null : key.slice(2);
-  const v = isN ? {type:'night', bunchoId:Number(key.slice(2))} : {type:'day', key:slot};
-  const unit = isN ? 'N'+v.bunchoId : slot, isDaySl = !isN && DAY_SLOTS.includes(slot);
-  // 이 칸을 뺀 나머지 배정 — 오늘 칸수·점유 시간
-  const occ={}, cnt={};
-  const put=(id, sl, k)=>{ if(!id || k===key) return; occ[id]=(occ[id]||[]).concat(sl); cnt[id]=(cnt[id]||0)+1; };
-  DAY_SLOTS.forEach(sl=> put((s.assign||{})[sl], [sl], 'D:'+sl));
-  EVENING.forEach(sl=> put((s.fixed||{})[sl], [sl], 'E:'+sl));
-  NIGHT_BUNCHO.forEach(b=> put((s.night||{})[b.id], b.slots, 'N:'+b.id));
-  gateIds.forEach(id=>{ cnt[id]=(cnt[id]||0)+1; });
-  const ng=s.nextGate||{}, sl = isN ? slotsOf(v) : [slot];
-  const why = id => {
-    if(exempt.includes(id)) return '상황병 면제(전날·당일 상황병)';
-    if((s.bothEx||[]).includes(id)) return '전체 열외';
-    if(mess.includes(id)) return '당일 배식조';
-    if(!isN && gateIds.includes(id)) return '당일 위병조장';
-    if(isDaySl && (s.dayEx||[]).includes(id)) return '주간 열외';
-    if(slotExcluded(s, id, unit)) return (s.outing||[]).includes(id) && !isN ? '외출' : '시간대 열외';
-    if(!isN && v2SitBarred(id, ds, wh, isP ? 'P' : slot)) return '상황병(개인정비 칸 제외)';
-    if(!isN && id===s.daySitId && slot!=='21:30') return '주간 상황병(고정칸·21:30·야간만)';
-    if(isP){
-      if((s.outing||[]).includes(id)) return '외출';
-      if(id===(s.assign||{})['16:30'] || id===(s.fixed||{})['17:30']) return '16:30·17:30 근무자';
-      return null;
-    }
-    if(isN){
-      if(id===s.nextSituationId) return '다음날 상황병';
-      if(id===s.nextDaySitId) return '다음날 주간 상황병';
-      if([ng.A, ng.B, ng.H].includes(id)) return '다음날 위병조장';
-      if((s.nextMessIds||[]).includes(id)) return '다음날 배식조';
-      if((s.nightEx||[]).includes(id)) return '야간 열외';
-      if(NIGHT_BUNCHO.some(b=> b.id!==v.bunchoId && (s.night||{})[b.id]===id)) return '오늘 다른 번초 근무';
-    }
-    if(id===v2NavId() && id!==who && (isN || (isDaySl && dayGroup(ds,wh)!=='weekend'))) return isN ? '운항병(금·토 주 1회 야간만)' : '운항병(평일 고정칸만)';
-    if(isDaySl && MORNING_AFTER_NIGHT.includes(slot) && prevNight.has(id)) return '전날 야간자(아침 금지)';
-    if(occ[id] && adjacent(occ[id], sl)) return '인접 칸 근무';
-    return null;
-  };
-  const cands=[];
-  baseEligible(ds).forEach(w=>{ const r=why(w.id); if(r){ if(w.id!==who) o.blocked.push({id:w.id, reason:r}); } else cands.push(w); });
-  const lastCmp2 = (a,b)=> a.last<b.last ? -1 : a.last>b.last ? 1 : 0;
-  let list;
-  if(isP){
-    o.title='17:00 추가 순찰';
-    const pg=mealGroup(ds,wh);
-    o.lines.push('16:30·17:30 근무자와 외출자를 뺀 주간 가능 인원 중 순찰 배정률('+(pg==='weekday'?'평일':'주말·휴일')+')이 낮은 순으로 섭니다.');
-    list = cands.map(w=>{ const r=stats[w.id];
-      return {id:w.id, a: DB.settings.weights.patrolRate*rate(r.patrolGNum[pg], r.patrolGDen[pg]) + DB.settings.weights.avgHours*avgHours(r)*0.4, last:r.tiePatrol||'',
-              reason:'순찰 '+pc(r.patrolGNum[pg], r.patrolGDen[pg])+' · 평균 '+avgHours(r).toFixed(2)+'h'}; }).sort((x,y)=> (x.a-y.a) || lastCmp2(x,y));
-  }else if(!isN && pStrictSlots(ds,wh).includes(slot)){
-    o.title=slot+' (개인정비시간)';
-    o.lines.push('평일 위병조장A(월~목 1h, 금 1.5h)·배식조(1h)를 선 날은 개인정비시간 침해로 셉니다. 개인정비시간(폰 사용) 겹침 칸입니다. 대상일당 개인정비 CCTV 시간이 적은 사람부터 덜 선 칸에 넣습니다. 상황병(구분)·당일 위병조장·배식조·외출자는 제외합니다.');
-    list = cands.map(w=>{ const r=stats[w.id], a=r.pHours/Math.max(1,r.pDen);
-      return {id:w.id, a, last:r.pLast||'', reason:'개인정비 '+a.toFixed(2)+'h/일 ('+r.pHours+'h ÷ '+r.pDen+'일) · 마지막 '+md(r.pLast)}; }).sort((x,y)=> (x.a-y.a) || lastCmp2(x,y));
-  }else if(isRotationVar(v)){
-    o.title='06:30 (순번제)';
-    o.lines.push('06:30 배정률(선 횟수 ÷ 근무 대상일)이 낮은 순, 같으면 오래 안 선 순으로 돕니다.');
-    list = cands.map(w=>{ const k=rotKeys(w.id, ctx), r=stats[w.id];
-      return {id:w.id, a:k.rotRate, last:k.rotLast, reason:'06:30 '+r.rotAllNum+'회/'+r.rotAllDen+'일('+pc(r.rotAllNum,r.rotAllDen)+') · 마지막 '+md(k.rotLast)}; }).sort((x,y)=> (x.a-y.a) || lastCmp2(x,y));
-  }else{
-    o.title = isN ? v.bunchoId+'번초' : slot;
-    o.lines.push(isN ? '전날 야간 안 선 사람 → 오늘 칸수 적은 순 → 야간·번초 배정률과 평균시간 낮은 순입니다. 다음날 상황병·위병조장(A·B·주말)·배식조는 제외합니다.'
-                     : '오늘 칸수 적은 순 → 이 시간대 덜 선 순 → 배정률·평균시간 낮은 순입니다(1칸씩 먼저 돌리고, 남으면 신병 우선).');
-    const th={}; Object.keys(cnt).forEach(id=>{ th[id]=cnt[id]; });
-    list = cands.map(w=>{ const r=stats[w.id], c=effTodayCount(w.id, cnt[w.id]);
-      const sc=score(w, isN?null:slot, {stats, todayHours:th, isNight:isN, dayGrp:ctx._dayGrp, nightGrp:ctx._nightGrp, bunchoId:isN?v.bunchoId:null});
-      return {id:w.id, rn:(isN && prevNight.has(w.id))?1:0, c, f:slotFairKey(w.id, v, ctx), rec:recruitOrder(w, c, isN), sc, last:lastKey(w.id, v, ctx),
-        reason:'오늘 '+(cnt[w.id]||0)+'칸 · '+(isN ? '야간 '+pc(r.nightNum,r.nightDen)+' · '+v.bunchoId+'번초 '+r.bunchoNum[v.bunchoId]+'회'+(prevNight.has(w.id)?' · 전날 야간':'')
-                                              : '이 시간대 '+(r.slotNum[slot]||0)+'회')+' · 평균 '+avgHours(r).toFixed(2)+'h'}; })
-      .sort((x,y)=> (x.rn-y.rn) || (x.c-y.c) || (x.f-y.f) || (x.rec-y.rec) || (x.sc-y.sc) || lastCmp2(x,y));
-    if(isN && who && prevNight.has(who)) o.lines.push('전날 야간자입니다. 다른 후보가 모자라 연속 야간으로 넣었습니다'+(prev2 && Object.values(prev2.night||{}).includes(who)?'(3일 연속)':'')+'.');
-    if(isN && who && gateIds.includes(who)) o.lines.push('당일 위병조장인데 야간 후보가 모자라 투입했습니다.');
-  }
-  return finish(list);
-}
+function dayDiff(a, b){ return Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00'))/86400000); }
+/* 배식조 3구분: 토 / 일·휴일 / 평일 */
+function messGroup(ds, workHoliday){ const d=dow(ds); return d===6 ? 'sat' : (d===0 || workHoliday) ? 'sun' : 'weekday'; }
 
 /* ---------- 야간 후보 (근무표 화면 · 사람별 근무 시간 아래) ----------
    그 표의 야간 번초에 들어갈 수 있는 사람을 엔진이 투입하는 순서(티어)대로 나눈다.
    반환 {tiers:[{key, label, desc, list:[{id, on, note, nights, last}]}], blocked:[{id, reason}], need}
    on: 오늘 이미 선 번초 번호(없으면 0). 같은 티어 안에서는 야간 배정률이 낮은 순 → 마지막 야간이 오래된 순 */
 function nightPool(s){
-  const ds=s.date, v2=!!s.v2;
-  const prev = v2 ? DB.schedules[addDays(ds,-1)] : prevV1Sched(ds);
-  const prev2 = v2 ? DB.schedules[addDays(ds,-2)] : prev2V1Sched(ds);
+  const ds=s.date, prev=prevV1Sched(ds), prev2=prev2V1Sched(ds);
   const pn=new Set(prev&&prev.night ? Object.values(prev.night).filter(Boolean) : []);
   const p2=new Set(prev2&&prev2.night ? Object.values(prev2.night).filter(Boolean) : []);
   const night=s.night||{}, onB=id=>{ const b=NIGHT_BUNCHO.find(x=>night[x.id]===id); return b ? b.id : 0; };
   const fuel=fuelAllowedKey(s), fuelNight=fuel && fuel.key && fuel.key[0]==='N' ? fuel.wid : null;
-  const stats = v2 ? buildStats2(ds, null, v2DayType(ds, s.workHoliday)) : buildStats(ds, null, false, dayType(ds, s.workHoliday));
+  const stats = buildStats(ds, null, false, dayType(ds, s.workHoliday));
   const blocked=[], put={};
-  const tierDefs = v2
-    ? (dayGroup(ds, s.workHoliday)!=='weekend'
-      ? [['ok','정상','야간 우선 후보'],['c2','이틀 연속','전날 야간자 — 후보가 모자랄 때'],['c3','3일 연속','그저께·어제 야간자'],['gate','위병조장','당일 위병조장A·B — 그래도 번초가 빌 때만(최후)']]
-      : [['ok','정상','야간 우선 후보'],['gate','위병조장','당일 주말·휴일 위병조장 — 연속 야간을 피하려고 투입'],['c2','이틀 연속','전날 야간자 — 후보가 모자랄 때'],['c3','3일 연속','그저께·어제 야간자 — 최후']])
-    : [['ok','정상','야간 우선 후보'],['c2','이틀 연속','전날 야간자 — 후보가 모자랄 때'],['c3','3일 연속','그저께·어제 야간자 — 최후'],['meal','밥교대','당일 밥교대 — 야간이 비었을 때만']];
+  const tierDefs = [['ok','정상','야간 우선 후보'],['c2','이틀 연속','전날 야간자 — 후보가 모자랄 때'],['c3','3일 연속','그저께·어제 야간자 — 최후'],['meal','밥교대','당일 밥교대 — 야간이 비었을 때만']];
   tierDefs.forEach(([k])=>{ put[k]=[]; });
-  let why;
-  if(v2){
-    const gate=s.gate||{}, ng=s.nextGate||{}, ex=v2Exempt(s);
-    why = id=>{
-      if(ex.includes(id)) return '상황병 면제';
-      if(id===s.nextSituationId) return '다음날 상황병';
-      if(id===s.nextDaySitId) return '다음날 주간 상황병';
-      if((s.messIds||[]).includes(id)) return '당일 배식조';
-      if((s.nextMessIds||[]).includes(id)) return '다음날 배식조';
-      if(id===v2NavId() && !onB(id)) return '운항병(금·토 주 1회 야간만)';
-      if([ng.A,ng.B,ng.H].includes(id)) return '다음날 위병조장';
-      if((s.bothEx||[]).includes(id) && id!==fuelNight) return '전체 열외';
-      if((s.nightEx||[]).includes(id)) return '야간 열외';
-      return null;
-    };
-  }else{
-    const x=xmessEx(s), roles=[s.prevDutyId,s.dutyId,s.nextDutyId,s.prevSituationId,s.situationId,s.nextSituationId];
-    const messIds=schedMessIds(s), nextMessIds=schedNextMessIds(s);
-    why = id=>{
-      const w=W(id);
-      if(roles.includes(id)) return id===s.nextDutyId||id===s.nextSituationId ? '다음날 당직·상황병' : id===s.dutyId||id===s.situationId ? '당일 당직·상황병' : '전날 당직·상황병';
-      if(id===s.nextMealId) return '다음날 밥교대';
-      if(messIds.includes(id)) return '당일 배식조';
-      if(nextMessIds.includes(id)) return '다음날 배식조';
-      if(w && isNavigator(w) && !onB(id)) return '운항병(지정 야간만)';
-      if(x.bothEx.includes(id) && id!==fuelNight) return '전체 열외';
-      if(x.nightEx.includes(id)) return '야간 열외';
-      return null;
-    };
-  }
+  const x=xmessEx(s), roles=[s.prevDutyId,s.dutyId,s.nextDutyId,s.prevSituationId,s.situationId,s.nextSituationId];
+  const messIds=schedMessIds(s), nextMessIds=schedNextMessIds(s);
+  const why = id=>{
+    const w=W(id);
+    if(roles.includes(id)) return id===s.nextDutyId||id===s.nextSituationId ? '다음날 당직·상황병' : id===s.dutyId||id===s.situationId ? '당일 당직·상황병' : '전날 당직·상황병';
+    if(id===s.nextMealId) return '다음날 밥교대';
+    if(messIds.includes(id)) return '당일 배식조';
+    if(nextMessIds.includes(id)) return '다음날 배식조';
+    if(w && isNavigator(w) && !onB(id)) return '운항병(지정 야간만)';
+    if(x.bothEx.includes(id) && id!==fuelNight) return '전체 열외';
+    if(x.nightEx.includes(id)) return '야간 열외';
+    return null;
+  };
   const ws=activeWorkers().filter(w=> !inInactive(w, ds) && (!Array.isArray(s.activeIds) || s.activeIds.includes(w.id)));
   ws.forEach(w=>{
     const id=w.id, r=why(id), b=onB(id);
@@ -3186,9 +2556,7 @@ function nightPool(s){
     const last=Object.values(st.tieNight||{}).filter(Boolean).sort().pop()||'';
     const e={id, on:b, nights:st.nightNum||0, rate: st.nightDen ? st.nightNum/st.nightDen : 0, last,
              note: [r ? r+' (직접 지정)' : '', exN.length ? exN.join('·')+'번초 열외' : ''].filter(Boolean).join(' · ')};
-    const k = pn.has(id) ? (p2.has(id) ? 'c3' : 'c2')
-            : v2 && Object.values(s.gate||{}).includes(id) ? 'gate'
-            : !v2 && id===s.mealId ? 'meal' : 'ok';
+    const k = pn.has(id) ? (p2.has(id) ? 'c3' : 'c2') : id===s.mealId ? 'meal' : 'ok';
     put[k].push(e);
   });
   const cmp=(a,b)=> (a.rate-b.rate) || (a.last<b.last?-1:a.last>b.last?1:0);
@@ -3225,18 +2593,6 @@ function mealForecast(from, n){
 }
 
 
-/* ---------- 전환 전날 근무표 (레거시 호환) ---------- */
-function generateTransitionEve(ds, input){
-  const nds=addDays(ds,1);
-  _forceV1=true; invalidateStats();
-  try{
-    const inp=input ? Object.assign({}, input) : autoInputFor(ds);
-    Object.assign(inp, {nextDutyId:null, nextSituationId:null, next2DutyId:null, next2SituationId:null,
-      nextMealId:'__none__', nextMessIds:['__none__','__none__']});
-    return generateDay(inp);
-  } finally { _forceV1=false; invalidateStats(); }
-}
-
 /* ---------- Node(테스트) 내보내기 ---------- */
 if(typeof module!=='undefined' && module.exports){
   module.exports = {
@@ -3259,7 +2615,7 @@ if(typeof module!=='undefined' && module.exports){
     // 통계
     buildStats, invalidateStats, slotHours, schedHoursByWorker, dischargeDate, serviceProgress, rate, avgHours, stdev, cv, gini, shrunkRate, scaledCnt,
     // 배정
-    generateDay, generateDay2, generateTransitionEve, buildStats2, nightPool, v2DaySitSlot, v2NavId, mealForecast, v2DayType, v2MessHours, PTIME_LOSS, GATE_HOURS_FRI, v2GateHours, v2GateTime, v2GateALoss, v2SitBarred, NIGHT_HOURS2, isV2, explainAssignment2, autoInputFor2, V2_ROLE_KEYS, validateSchedule2, switchToV2, v2cfg, pHoursMap, pStrictSlots, outingSlots, messGroup, isGeneralW, isSituationW, GATE_HOURS,
+    generateDay, nightPool, mealForecast, messGroup, V2_ROLE_KEYS, v2DaySitSlot, v2GateHours, pHoursMap, GATE_HOURS, GATE_HOURS_FRI,
     autoInputFor, assignMeal, mealCandidates, dayCandidates, nightCandidates, patrolCandidates, score, messRank, nextPrebookOff,
     // 검증
     validateSchedule, validateScheduleCached, prebookConflictsFor, repairRoleChange, repairKeyLabel,

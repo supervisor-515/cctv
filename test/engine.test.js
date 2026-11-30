@@ -1560,7 +1560,7 @@ test('v9.5 시간 기준: 야간 2h, 밥교대(월~목5h/금4.5h/토·일·휴2h
   assert.equal(st[B.id].hours, 8);
 });
 
-test('평일·주말/휴일 통계 분리: wd + we = 전체, 평일 기록 변경이 주말 통계에 영향 없음', () => {
+test('평일·주말/휴일 통계 분리: wd + we = 전체, 06:30 순번만 통합, 평일 기록 변경이 주말 통계에 영향 없음', () => {
   const ws = roster(16, 0, 'sp');
   ws.forEach(w => { w.canXmess = true; });
   E.setDB(freshDB({ workers: ws.map((w, i) => E.normWorker(w, i)), holidays: { '2026-06-03': '테스트 휴일' } }));
@@ -1573,9 +1573,15 @@ test('평일·주말/휴일 통계 분리: wd + we = 전체, 평일 기록 변�
     assert.ok(Math.abs((wd[w.id].hours + we[w.id].hours) - al[w.id].hours) < 1e-9, w.id + ' hours 합');
     assert.equal(wd[w.id].nightNum + we[w.id].nightNum, al[w.id].nightNum, w.id + ' night 합');
   });
-  // 평일(6/1) 기록을 크게 바꿔도 주말(we) 통계는 그대로
+  // 06:30 순번은 평일/주말 구분 없이 하나로 — 종류별 통계도 전체 기록 값을 쓴다
+  ws.forEach(w => {
+    assert.equal(wd[w.id].rotAllNum, al[w.id].rotAllNum, w.id + ' 06:30 wd');
+    assert.equal(we[w.id].rotAllDen, al[w.id].rotAllDen, w.id + ' 06:30 we');
+    assert.equal(we[w.id].tieDay['06:30'] || '', al[w.id].tieDay['06:30'] || '', w.id + ' 06:30 last');
+  });
+  // 평일(6/1) 기록(06:30 외)을 크게 바꿔도 주말(we) 통계는 그대로
   const beforeWe = JSON.stringify(we);
-  E.getDB().schedules['2026-06-01'].assign['06:30'] = ws[0].id;
+  E.getDB().schedules['2026-06-01'].assign['07:30'] = ws[0].id;
   E.getDB().schedules['2026-06-01'].night['1'] = ws[0].id;
   E.invalidateStats();
   assert.equal(JSON.stringify(E.buildStats(null, null, false, 'we')), beforeWe);
@@ -1619,4 +1625,58 @@ test('workHeatmap: 근무·휴가·기록 없음·앞으로 상태와 요약', (
   assert.ok(days['2026-05-13'].gen);   // 오늘 이후지만 표가 있음
   let h = 0; for (let d = '2026-05-05'; d < '2026-05-12'; d = E.addDays(d, 1)) h += days[d].h;
   assert.ok(Math.abs(sum.h - h) < 1e-9 && sum.recDays === 7);
+});
+
+/* ---------- v9.5.1 수정 회귀 ---------- */
+test('배식조 가능을 나중에 켠 인원: 켠 날 이전은 분모에 넣지 않아 배식조가 몰리지 않는다', () => {
+  const ws = roster(20, 0, 'xs');
+  ws.forEach(w => { w.canXmess = true; });
+  ws[19].canXmess = false;
+  E.setDB(freshDB({ workers: ws.map((w, i) => E.normWorker(w, i)) }));
+  genRun(ws, '2026-06-01', 42);
+  const late = E.getDB().workers[19];
+  late.canXmess = true; late.xmessSince = '2026-07-13'; E.invalidateStats();
+  const st = E.buildStats('2026-07-13');
+  assert.deepStrictEqual(st[late.id].messDen, { weekday: 0, sat: 0, sun: 0 }, '켠 날 이전 분모는 0');
+  genRun(ws, '2026-07-13', 14);
+  const S = E.getDB().schedules;
+  const n = Object.keys(S).filter(d => d >= '2026-07-13' && S[d].messIds.includes(late.id)).length;
+  assert.ok(n <= 3, '14일 동안 ' + n + '회 — 격일로 몰리면 안 됨');
+});
+
+test('전날 지정 배식조: 밥교대 후보에서 먼저 빠지고, 결격(휴가)이면 자동으로 다른 사람으로 바뀐다 — 자동("")과 미지정이 같은 결과', () => {
+  const ws = roster(18, 0, 'cm');
+  ws.forEach(w => { w.canXmess = true; });
+  E.setDB(freshDB({ workers: ws.map((w, i) => E.normWorker(w, i)) }));
+  genRun(ws, '2026-06-01', 3);
+  const S = E.getDB().schedules, prev = S['2026-06-03'], ds = '2026-06-04';
+  const [c0, c1] = prev.nextMessIds;
+  // 전날 밥교대 연계를 끊어 자동 밥교대가 돌게 한다 — 그래도 연계 배식조는 밥교대가 되지 않는다
+  const inp = E.autoInputFor(ds); inp.mealId = null; prev.nextMealId = null;
+  inp.dutyId = inp.dutyId || ws[0].id; inp.situationId = inp.situationId || ws[1].id;
+  const a = E.generateDay(Object.assign({}, inp));
+  assert.deepStrictEqual(a.messIds.slice().sort(), [c0, c1].sort());
+  assert.ok(![c0, c1].includes(a.mealId), '연계 배식조가 밥교대로 뽑힘');
+  const b = E.generateDay(Object.assign({}, inp, { messIds: ['', ''] }));
+  assert.deepStrictEqual(b.messIds, a.messIds, '[생성] 탭(자동)과 일괄 생성 결과가 같아야 함');
+  // 연계된 사람이 그날 휴가로 등록되면 자동 교체
+  E.getDB().prebook.push(E.normPrebook({ id: 'pbx', kind: 'vacation', wid: c0, start: ds, end: E.addDays(ds, 2) })); E.invalidateStats();
+  const inp2 = E.autoInputFor(ds); inp2.dutyId = inp.dutyId; inp2.situationId = inp.situationId;
+  const c = E.generateDay(Object.assign({}, inp2, { messIds: ['', ''] }));
+  assert.ok(!c.messIds.includes(c0), '휴가자가 배식조로 남음');
+  assert.ok(c.messIds.includes(c1));
+  assert.strictEqual(c.messIds.length, 2);
+  assert.ok(E.validateSchedule(c).some(m => /전날 표의 다음날 배식조/.test(m)), '전날 지정과 다르면 점검에 표시');
+});
+
+test('전날 표의 다음날 배식조와 당일 배식조 불일치 점검', () => {
+  const ws = roster(18, 0, 'mm');
+  ws.forEach(w => { w.canXmess = true; });
+  E.setDB(freshDB({ workers: ws.map((w, i) => E.normWorker(w, i)) }));
+  genRun(ws, '2026-06-01', 2);
+  const S = E.getDB().schedules, d2 = S['2026-06-02'];
+  assert.ok(!E.validateSchedule(d2).some(m => /전날 표의 다음날 배식조/.test(m)));
+  const other = ws.map(w => w.id).find(id => !d2.messIds.includes(id) && !S['2026-06-01'].nextMessIds.includes(id));
+  S['2026-06-01'].nextMessIds = [S['2026-06-01'].nextMessIds[0], other]; E.invalidateStats();
+  assert.ok(E.validateSchedule(d2).some(m => /전날 표의 다음날 배식조/.test(m)));
 });

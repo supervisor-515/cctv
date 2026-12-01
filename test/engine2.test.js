@@ -45,7 +45,7 @@ test('v2 연결부: migrate 자동 복귀·과거 v2 표 열람용 보존·통�
   const st = E.buildStats(null);
   assert.strictEqual(st['g0'].denom, 0, '보존된 v2 표는 통계 분모에 잡히면 안 됨');
   assert.strictEqual(st['g0'].hours, 0, '보존된 v2 표는 통계 시간에 잡히면 안 됨');
-  assert.strictEqual(E.latestSchedDate(), null, 'v2 표만 있으면 latestSchedDate는 null');
+  assert.strictEqual(E.latestSchedDate(), '2027-03-05', '열람용 v2 표도 최신 날짜에 포함(그 위에 새 표를 덮어쓰지 않게)');
   Object.values(back.schedules).forEach(s => {
     assert.deepStrictEqual(E.validateSchedule(s), [], s.date + ' 보관 v2 표는 검증 경고 없음');
     const h = E.schedHoursByWorker(s);
@@ -118,9 +118,9 @@ test('v2→v1 자동 복귀: 전날이 보관된 v2 표이면 이어받지 않�
   assert.strictEqual(migrated.schedules['2027-03-04'].v2, true);
   E.setDB(migrated);
 
-  // 전날(3/4)이 v2 표이므로 prevV1Sched는 null, latestSchedDate는 마지막 v1 표(3/3)
+  // 전날(3/4)이 v2 표이므로 prevV1Sched는 null. latestSchedDate는 v2 표까지 포함한 마지막 표(3/4) → 생성 탭은 3/5를 제안
   assert.strictEqual(E.prevV1Sched('2027-03-05'), null);
-  assert.strictEqual(E.latestSchedDate(), '2027-03-03');
+  assert.strictEqual(E.latestSchedDate(), '2027-03-04');
   assert.deepStrictEqual(E.prebookConflictsFor(migrated.prebook[0], migrated.schedules['2027-03-04']), []);
 
   // autoInputFor(3/5)는 전날 v2에서 역할·배식조를 이어받지 않는다 → 전날 역할자 수동 입력 후 정상 생성
@@ -137,3 +137,21 @@ test('v2→v1 자동 복귀: 전날이 보관된 v2 표이면 이어받지 않�
   assert.ok(!E.validateSchedule(s).some(m => /인접|이중 야간|금지|열외인데/.test(m)), E.validateSchedule(s).join(' / '));
 });
 
+
+test('최신 근무표: 마지막 표들이 열람용 v2 표여도 근무표 탭·생성 탭이 v2 이전으로 되돌아가지 않는다', () => {
+  const ws = v1Workers('lt', 18);
+  const db = { version: 2, workers: ws, schedules: {}, prebook: [], holidays: {}, settings: JSON.parse(JSON.stringify(E.DEFAULT_SETTINGS)) };
+  E.setDB(db);
+  runV1(db, ws, '2027-03-01', 3);                                         // v1: 3/1~3/3
+  for (let i = 3; i < 10; i++) { const d = E.addDays('2027-03-01', i); db.schedules[d] = v2Sched(d); }   // 보관 v2: 3/4~3/10
+  E.setDB(E.migrate(JSON.parse(JSON.stringify(db))));
+  assert.strictEqual(E.latestSchedDate(), '2027-03-10', '근무표 탭은 마지막 표(3/10)를 연다');
+  // 생성 탭이 제안하는 3/11은 전날이 v2라 연계 없이 새로 만든다 — v2 표는 그대로
+  const inp = E.autoInputFor('2027-03-11'); inp.dutyId = 'lt1'; inp.situationId = 'lt0';
+  const s = E.generateDay(inp);
+  assert.ok(!s.v2);
+  assert.ok(E.getDB().schedules['2027-03-10'].v2);
+  // 밥교대 예상도 v2 다음날부터 — 3/11은 전날 표의 '다음날 밥교대'가 아니라 예상
+  const F = E.mealForecast('2027-03-09', 5);
+  assert.deepStrictEqual(F.map(x => x.state), ['none', 'none', 'guess', 'guess', 'guess']);
+});

@@ -317,8 +317,10 @@ function normSched(s){
 /* ---------- 날짜/그룹 유틸 ---------- */
 function pad(n){return String(n).padStart(2,'0');}
 function todayStr(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
-/* 생성된 시간표 중 가장 최신(최대) 날짜 (열람용 v2 표 제외). 없으면 null */
-function latestSchedDate(){ const ks=Object.keys(DB.schedules).filter(d=>!DB.schedules[d].v2); return ks.length? ks.sort().slice(-1)[0] : null; }
+/* 생성된 시간표 중 가장 최신(최대) 날짜. 없으면 null.
+   열람용 과거(v2) 표도 포함한다 — 근무표 탭은 실제 마지막 표를 열고, 생성 탭은 그 다음날을 제안해야
+   보관된 v2 표 위에 새 표를 덮어쓰지 않는다(통계·배정·전날 연계에서는 v2 표를 계속 무시). */
+function latestSchedDate(){ const ks=Object.keys(DB.schedules); return ks.length? ks.sort().slice(-1)[0] : null; }
 /* 전날/그저께 유효 근무표 (무효화된 v2 표는 연계하지 않고 무시) */
 function prevV1Sched(ds){ const s=DB.schedules[addDays(ds,-1)]; return s && !s.v2 ? s : null; }
 function prev2V1Sched(ds){ const s=DB.schedules[addDays(ds,-2)]; return s && !s.v2 ? s : null; }
@@ -2603,7 +2605,8 @@ function mealForecast(from, n){
       const ds=addDays(from,i), s=DB.schedules[ds];
       if(!s || s.v2){ out.push({date:ds, list:[], state:'none'}); continue; }
       const orig = real.schedules[ds];
-      const state = (orig && !orig.v2) ? 'fixed' : ds===addDays(L,1) ? 'next' : 'guess';
+      // 마지막 표가 열람용 v2 표면 그 표의 '다음날' 몫은 이어받지 않으므로 확정이 아니라 예상
+      const state = (orig && !orig.v2) ? 'fixed' : (ds===addDays(L,1) && !real.schedules[L].v2) ? 'next' : 'guess';
       out.push({date:ds, list:pick(s), state});
     }
   } finally {

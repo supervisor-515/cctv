@@ -1680,3 +1680,32 @@ test('전날 표의 다음날 배식조와 당일 배식조 불일치 점검', (
   S['2026-06-01'].nextMessIds = [S['2026-06-01'].nextMessIds[0], other]; E.invalidateStats();
   assert.ok(E.validateSchedule(d2).some(m => /전날 표의 다음날 배식조/.test(m)));
 });
+
+test('편집 순위: explainAssignment(rank)가 전체 후보 순서·비교 항목·점수 구성을 내고, 점수 구성 합 = score()', () => {
+  const ws = roster(18, 2, 'rk');
+  ws.forEach(w => { w.canXmess = true; });
+  E.setDB(freshDB({ workers: ws.map((w, i) => E.normWorker(w, i)) }));
+  genRun(ws, '2026-06-01', 10);
+  const s = E.getDB().schedules['2026-06-10'];
+  ['D:06:30', 'D:10:30', 'N:2', 'P', 'meal', 'nextMeal', 'mess0', 'nextMess1'].forEach(key => {
+    const x = E.explainAssignment(s, key, { rank: true });
+    assert.equal(x.kind, 'rank', key);
+    assert.ok(Array.isArray(x.order) && x.order.length > 0, key + ' 순위 없음');
+    x.order.forEach((o, i) => {
+      assert.equal(o.rank, i + 1);
+      assert.ok(o.keys.length > 0, key + ' 비교 항목 없음');
+      if (o.parts.length) assert.ok(Math.abs(o.parts.reduce((a, p) => a + p.v, 0) - o.total) < 1e-9, key + ' 합계 불일치');
+    });
+    // 순위 후보와 제외 대상은 겹치지 않는다
+    const bl = new Set(x.blocked.map(b => b.id));
+    assert.ok(!x.order.some(o => bl.has(o.id)), key);
+  });
+  // scoreParts 합 = score (주간·야간)
+  const st = E.buildStats('2026-06-10');
+  E.getDB().workers.forEach(w => {
+    [{ isNight: false, k: '10:30' }, { isNight: true, k: null }].forEach(({ isNight, k }) => {
+      const o = { stats: st, todayHours: {}, isNight, dayGrp: 'wed', nightGrp: 'weekday', bunchoId: 2 };
+      assert.equal(E.scoreParts(w, k, o).reduce((a, p) => a + p.v, 0), E.score(w, k, o));
+    });
+  });
+});

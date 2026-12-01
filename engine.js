@@ -709,39 +709,44 @@ function mealCandidates(ds, ctx){
 }
 
 /* 공정성 점수 (낮을수록 우선) */
-function score(w, slotKey, opts){
+/* 종합 점수(낮을수록 우선)를 항목별로 나눈 목록 [{k, label, v}] — score()는 이 합이다.
+   편집 화면의 '점수 보기'가 같은 항목을 그대로 보여 준다. */
+function scoreParts(w, slotKey, opts){
   const W_ = DB.settings.weights, r = opts.stats[w.id];
-  let s = 0;
+  const P = [], add = (k, label, v)=> P.push({k, label, v});
   // 운항병은 토·일 배정 우선순위를 주말 전용 평균으로 판단(주중 고정부하 제외)
-  s += W_.avgHours * (isNavigator(w) ? weekendAvgHours(r) : avgHours(r));
-  s += W_.todayHours * (opts.todayHours[w.id]||0);
+  add('avg', isNavigator(w) ? '평균 근무시간(주말)' : '평균 근무시간', W_.avgHours * (isNavigator(w) ? weekendAvgHours(r) : avgHours(r)));
+  add('today', '오늘 근무시간', W_.todayHours * (opts.todayHours[w.id]||0));
   if(opts.isNight){
-    s += W_.groupRate * rate(r.nightGNum[opts.nightGrp], r.nightGDen[opts.nightGrp]);
-    s += W_.nightRate * rate(r.nightNum, r.nightDen);
-    s += W_.bunchoRate * rate(r.bunchoNum[opts.bunchoId], r.nightDen);
+    add('nightG', '야간 배정률(평일전야/휴일전야)', W_.groupRate * rate(r.nightGNum[opts.nightGrp], r.nightGDen[opts.nightGrp]));
+    add('night', '야간 배정률(전체)', W_.nightRate * rate(r.nightNum, r.nightDen));
+    add('buncho', '이 번초 배정률', W_.bunchoRate * rate(r.bunchoNum[opts.bunchoId], r.nightDen));
     // 번초 반복은 비율만 보면 약하게 먹기 때문에 원횟수도 같이 페널티(주간과 같게 분모 보정).
     const fn = fairRef(opts.stats, opts.dayGrp);
-    s += 0.45 * scaledCnt(r.bunchoNum[opts.bunchoId]||0, r.nightDen||0, fn.bP[opts.bunchoId]||0, fn.refN);
+    add('bunchoCnt', '이 번초 누적(환산)', 0.45 * scaledCnt(r.bunchoNum[opts.bunchoId]||0, r.nightDen||0, fn.bP[opts.bunchoId]||0, fn.refN));
   }else{
     const g = opts.dayGrp;
     const slotCnt = r.slotNum[slotKey]||0;                       // 전체(그룹 무관) 해당 슬롯 횟수
     const gSlotCnt = (r.slotGNum[g]||{})[slotKey]||0;            // 같은 그룹에서 해당 슬롯 횟수
-    s += W_.groupRate * rate(r.groupNum[g], r.groupDen[g]);
+    add('group', '요일그룹 배정률', W_.groupRate * rate(r.groupNum[g], r.groupDen[g]));
     // 핵심: 오늘과 같은 그룹(월화목/수/금/토일)에서 이 시간대에 들어간 '비율'이 낮은 사람부터.
     // 전체 비율만 보면 '수요일마다 06:30'처럼 그룹 안에서 반복되는 쏠림이 묻히기 때문에,
     // 통계 탭의 그룹별 슬롯 배정률(slotGNum/groupDen)을 그대로 배정 기준으로 쓴다.
-    s += W_.slotRate * rate(gSlotCnt, r.groupDen[g]);
+    add('slot', '이 시간대 배정률(같은 요일그룹)', W_.slotRate * rate(gSlotCnt, r.groupDen[g]));
     // 원횟수 페널티: 같은 그룹 같은 시간대 반복은 강하게, 그룹 무관 전체 반복은 보조로 민다.
     // (시간대 공정성을 더 강하게: 같은 사람이 같은 시간대를 반복해 받는 쏠림을 키운 계수로 민다)
     // 분모가 다른 사람끼리 비교되므로 '같은 기간이었다면 몇 번'으로 환산해서 쓴다.
     const f = fairRef(opts.stats, g);
-    s += 1.3 * scaledCnt(gSlotCnt, r.groupDen[g]||0, f.gP[slotKey]||0, f.refG);
-    s += 0.4 * scaledCnt(slotCnt, r.slotDen||0, f.sP[slotKey]||0, f.refS);
+    add('slotGCnt', '이 시간대 누적(같은 요일그룹·환산)', 1.3 * scaledCnt(gSlotCnt, r.groupDen[g]||0, f.gP[slotKey]||0, f.refG));
+    add('slotCnt', '이 시간대 누적(전체·환산)', 0.4 * scaledCnt(slotCnt, r.slotDen||0, f.sP[slotKey]||0, f.refS));
     // 보조 보정: 고정 역할이 적다는 이유로 일반 주간칸 전체가 한 명에게 몰리는 현상 방지.
-    s += 0.08 * scaledCnt(daySlotTotal(r), r.slotDen||0, f.totP, f.refS);
+    add('dayTotal', '주간칸 총량(환산)', 0.08 * scaledCnt(daySlotTotal(r), r.slotDen||0, f.totP, f.refS));
   }
-  if(isRecruit(w)) s += W_.recruitBias;            // 음수면 약간 우선
-  return s;
+  if(isRecruit(w)) add('recruit', '신병 보정', W_.recruitBias);            // 음수면 약간 우선
+  return P;
+}
+function score(w, slotKey, opts){
+  return scoreParts(w, slotKey, opts).reduce((s, p)=> s + p.v, 0);
 }
 
 /* 당일 배정 개수의 '균등 비교 기준값'.
@@ -2092,7 +2097,9 @@ function rollPersonal(base, cur){
    생성 당시의 탐색 순서(백트래킹·국소 개선)까지 재현하지는 않으므로, 순위가 앞선 사람이
    빠진 경우엔 그 사실을 그대로 알린다. 통계는 그 날짜 이전 표를 지금 기록으로 다시 계산한 값.
    반환: {title, who, kind:'rule'|'rank', lines:[문장], ranked:[{id, reason, ahead}], blocked:[{id, reason}]} */
-function explainAssignment(s, key){
+/* opt.rank: 편집 화면용 — 수동 지정·운항병/유조차 사전배정이어도 규칙 설명 대신 후보 순위를 계산한다 */
+function explainAssignment(s, key, opt){
+  const rankOnly = !!(opt && opt.rank);
   if(s.v2) return {title:'열람용 과거 근무표', who:schedKeyGet(s,key), kind:'rule', lines:['무효화된 이전 체계(v2)로 작성된 열람 전용 근무표입니다. 현재 배정·통계에는 반영되지 않습니다.'], ranked:[], blocked:[]};
   const ds=s.date, who=schedKeyGet(s,key);
   const md=d=> d ? Number(d.slice(5,7))+'/'+Number(d.slice(8)) : '없음';
@@ -2132,12 +2139,12 @@ function explainAssignment(s, key){
   if((key==='D:13:30'||key==='D:14:30') && s.fixed && s.fixed[key.slice(2)] && who===s.situationId)
     return rule(key.slice(2), '당일 상황병 고정 근무입니다 (평일 14:30, 금요일 13:30).');
   const nav=activeNavigator();
-  if(who && nav && who===nav.id){
+  if(!rankOnly && who && nav && who===nav.id){
     if(key[0]==='D' && navFixedDaySlots(ds, ctx.workHoliday).includes(key.slice(2))) return rule(key.slice(2), '운항병 주중 고정 근무입니다 ([기본 설정] 운항병 고정 슬롯).');
     if(key[0]==='N') return rule(key.slice(2)+'번초', '운항병은 금·토 중 주 1회 야간을 맡으며, 누적 횟수가 가장 적은 번초에 우선 배정됩니다.');
   }
   const fkx=fuelAllowedKey(s);
-  if(who && fkx && fkx.wid===who && fkx.key===key){
+  if(!rankOnly && who && fkx && fkx.wid===who && fkx.key===key){
     if(key[0]==='N') return rule(key.slice(2)+'번초', '유조차 운전병 금요일 야간 1회 근무입니다. 누적 횟수가 가장 적은 번초에 우선 배정됩니다.');
     if(key[0]==='D') return rule(key.slice(2), '유조차 운전병 토·일·휴일 오후 1개 슬롯 근무입니다. 12:30~16:30 중 누적 횟수가 가장 적은 시간대에 우선 배정됩니다.');
   }
@@ -2162,7 +2169,8 @@ function explainAssignment(s, key){
     const diff = (a,b)=> Math.abs(a.rate-b.rate)>1e-9 ? '배식('+xgKR+') '+b.num+'/'+b.den+'일('+pct(b.rate)+') ('+nm(a.id)+' '+a.num+'/'+a.den+'일)'
       : Math.abs(a.rate2-b.rate2)>1e-9 ? '배식 전체 '+pct(b.rate2)+' ('+nm(a.id)+' '+pct(a.rate2)+')'
       : '최근 배식 '+md(b.last)+' ('+nm(a.id)+' '+md(a.last)+')';
-    return finishRank(out, E, diff, who, e=>'배식('+xgKR+') '+e.num+'/'+e.den+'일('+pct(e.rate)+') · 전체 '+pct(e.rate2)+' · 최근 '+md(e.last));
+    return finishRank(out, E, diff, who, e=>'배식('+xgKR+') '+e.num+'/'+e.den+'일('+pct(e.rate)+') · 전체 '+pct(e.rate2)+' · 최근 '+md(e.last),
+      e=>[['배식 배정률('+xgKR+')', pct(e.rate)+' ('+e.num+'/'+e.den+'일)'], ['배식 배정률(전체)', pct(e.rate2)], ['최근 배식일', md(e.last)]]);
   }
   if(key==='xmess'){
     return rule('추가배식조 (과거 기록)', prev && prev.nextXmessId===who ? md(prev.date)+' 근무표에서 ‘다음날 추가배식조’로 지정된 인원입니다.' : '과거 근무표의 추가배식조 기록입니다.', '현재 배식조(평일) 통계와 근무시간(3h)에 합산됩니다.');
@@ -2199,20 +2207,22 @@ function explainAssignment(s, key){
     });
     const E=pool.map(w=>{ const r=mctx.stats[w.id]||{mealGNum:{},mealGDen:{},mealNum:0,mealDen:0};
       const gr=rate(r.mealGNum[mg], r.mealGDen[mg]), tr=rate(r.mealNum, r.mealDen);
-      let sc=DB.settings.weights.mealRate*gr + DB.settings.weights.avgHours*avgHours(r)*0.5;
-      if(isRecruit(w)) sc+=DB.settings.weights.recruitBias;
-      return {id:w.id, gr, tr, g:r.mealGNum[mg]||0, gd:r.mealGDen[mg]||0, t:r.mealNum||0, td:r.mealDen||0, last:r.lastMeal||'', sc, avg:avgHours(r)};
+      const parts=[{k:'mealRate', label:'밥교대 배정률('+mgKR+')', v:DB.settings.weights.mealRate*gr}, {k:'avg', label:'평균 근무시간', v:DB.settings.weights.avgHours*avgHours(r)*0.5}];
+      if(isRecruit(w)) parts.push({k:'recruit', label:'신병 보정', v:DB.settings.weights.recruitBias});
+      const sc=parts.reduce((x,p)=>x+p.v,0);
+      return {id:w.id, gr, tr, g:r.mealGNum[mg]||0, gd:r.mealGDen[mg]||0, t:r.mealNum||0, td:r.mealDen||0, last:r.lastMeal||'', sc, parts, avg:avgHours(r)};
     }).sort((a,b)=>(a.gr-b.gr)||(a.tr-b.tr)||(a.last<b.last?-1:a.last>b.last?1:0)||(a.sc-b.sc));
     const diff=(a,b)=> Math.abs(a.gr-b.gr)>1e-9 ? '밥교대('+mgKR+') '+b.g+'/'+b.gd+'일('+pct(b.gr)+') ('+nm(a.id)+' '+a.g+'/'+a.gd+'일)'
       : Math.abs(a.tr-b.tr)>1e-9 ? '밥교대 전체 '+b.t+'/'+b.td+'일('+pct(b.tr)+') ('+nm(a.id)+' '+a.t+'/'+a.td+'일)'
       : a.last!==b.last ? '최종 밥교대 '+md(b.last)+' ('+nm(a.id)+' '+md(a.last)+')'
       : '평균 근무시간 '+b.avg.toFixed(2)+'h/일 ('+nm(a.id)+' '+a.avg.toFixed(2)+'h/일)';
-    return finishRank(out, E, diff, cur, e=>'밥교대('+mgKR+') '+e.g+'/'+e.gd+'일('+pct(e.gr)+') · 전체 '+pct(e.tr)+' · 최종 '+md(e.last));
+    return finishRank(out, E, diff, cur, e=>'밥교대('+mgKR+') '+e.g+'/'+e.gd+'일('+pct(e.gr)+') · 전체 '+pct(e.tr)+' · 최종 '+md(e.last),
+      e=>[['밥교대 배정률('+mgKR+')', pct(e.gr)+' ('+e.g+'/'+e.gd+'일)'], ['밥교대 배정률(전체)', pct(e.tr)+' ('+e.t+'/'+e.td+'일)'], ['최종 밥교대', md(e.last)], ['종합 점수', e.sc.toFixed(3)]]);
   };
   if(key==='nextMeal' || key==='E:17:30'){
     const cur=key==='E:17:30' ? (s.fixed&&s.fixed['17:30'])||null : s.nextMealId;
     if(key==='E:17:30' && cur!==s.nextMealId) return rule('17:30','다음날 밥교대('+nm(s.nextMealId)+')와 다른 인원이 편성되어 있습니다. 자동 편성 시 17:30은 다음날 밥교대 고정이므로 수동 변경 여부를 확인하십시오.');
-    if(!s.nextMealAuto) return rule('다음날 밥교대','[근무표 생성]에서 다음날 밥교대를 직접 지정했습니다. 다음날 밥교대는 17:30(밥교대+순찰) 근무를 수행합니다.');
+    if(!rankOnly && !s.nextMealAuto) return rule('다음날 밥교대','[근무표 생성]에서 다음날 밥교대를 직접 지정했습니다. 다음날 밥교대는 17:30(밥교대+순찰) 근무를 수행합니다.');
     const nd=addDays(ds,1);
     const nextRoles = new Set([ctx.nextDutyId, ctx.nextSituationId, ctx.dutyId, ctx.situationId, ctx.next2DutyId, ctx.next2SituationId].filter(Boolean));
     const nctx={date:nd, workHoliday:ctx.nextWorkHoliday, dutyId:ctx.nextDutyId, situationId:ctx.nextSituationId,
@@ -2225,7 +2235,7 @@ function explainAssignment(s, key){
     return o;
   }
   if(key==='meal'){
-    if(prev && prev.nextMealId && prev.nextMealId===s.mealId) return rule('밥교대', md(prev.date)+' 근무표에서 ‘다음날 밥교대’로 지정된 인원입니다. 해당 일자 17:30 칸에서 선정 이유를 확인할 수 있습니다.', '근무시간: 월~목 5h · 금 4.5h · 토·일·휴일 2h가 평균 근무시간에 포함됩니다.');
+    if(!rankOnly && prev && prev.nextMealId && prev.nextMealId===s.mealId) return rule('밥교대', md(prev.date)+' 근무표에서 ‘다음날 밥교대’로 지정된 인원입니다. 해당 일자 17:30 칸에서 선정 이유를 확인할 수 있습니다.', '근무시간: 월~목 5h · 금 4.5h · 토·일·휴일 2h가 평균 근무시간에 포함됩니다.');
     return mealRank('밥교대', {...ctx, stats:allStats, _xm:messIds}, ds, s.mealId);
   }
 
@@ -2246,14 +2256,16 @@ function explainAssignment(s, key){
       if(why) out.blocked.push({id:w.id, reason:why}); else pool.push(w);
     });
     const E=pool.map(w=>{ const r=ctx.stats[w.id];
-      let sc=DB.settings.weights.patrolRate*rate(r.patrolGNum[pg],r.patrolGDen[pg]) + DB.settings.weights.avgHours*avgHours(r)*0.4;
-      if(isRecruit(w)) sc+=DB.settings.weights.recruitBias;
-      return {id:w.id, sc, last:r.tiePatrol||'', pr:rate(r.patrolGNum[pg],r.patrolGDen[pg]), avg:avgHours(r)};
+      const parts=[{k:'patrolRate', label:'순찰 배정률('+pgKR+')', v:DB.settings.weights.patrolRate*rate(r.patrolGNum[pg],r.patrolGDen[pg])}, {k:'avg', label:'평균 근무시간', v:DB.settings.weights.avgHours*avgHours(r)*0.4}];
+      if(isRecruit(w)) parts.push({k:'recruit', label:'신병 보정', v:DB.settings.weights.recruitBias});
+      const sc=parts.reduce((x,p)=>x+p.v,0);
+      return {id:w.id, sc, parts, last:r.tiePatrol||'', pr:rate(r.patrolGNum[pg],r.patrolGDen[pg]), avg:avgHours(r)};
     }).sort((a,b)=>(a.sc-b.sc)||lastCmp(a,b));
     const diff=(a,b)=> Math.abs(a.sc-b.sc)>1e-9
       ? '순찰 배정률('+pgKR+') '+pct(b.pr)+' · 평균 '+b.avg.toFixed(2)+'h/일 ('+nm(a.id)+' '+pct(a.pr)+' · '+a.avg.toFixed(2)+'h/일)'
       : '최종 순찰 '+md(b.last)+' ('+nm(a.id)+' '+md(a.last)+')';
-    return finishRank(out, E, diff, who, e=>'순찰 배정률('+pgKR+') '+pct(e.pr)+' · 평균 근무시간 '+e.avg.toFixed(2)+'h/일');
+    return finishRank(out, E, diff, who, e=>'순찰 배정률('+pgKR+') '+pct(e.pr)+' · 평균 근무시간 '+e.avg.toFixed(2)+'h/일',
+      e=>[['종합 점수', e.sc.toFixed(3)], ['최종 순찰', md(e.last)]]);
   }
   // 주간 후보 탈락 사유 (dayCandidates와 같은 조건)
   function dayBlock(w){
@@ -2309,13 +2321,14 @@ function explainAssignment(s, key){
     const o={stats:ctx.stats, todayHours:hrs, isNight, dayGrp:dg, nightGrp:ng, bunchoId:isNight?v.bunchoId:null};
     const r=ctx.stats[w.id];
     return {id:w.id, cnt:c, raw:cnt[w.id]||0, recentNight:(isNight&&prevNight.has(w.id))?1:0, fair:slotFairKey(w.id, v, ctx),
-      rec:recruitOrder(w, c, isNight), sc:score(w, isNight?null:v.key, o), isRec:isRecruit(w), last:lastKey(w.id, v, ctx), ...rotKeys(w.id, ctx),
+      rec:recruitOrder(w, c, isNight), parts:scoreParts(w, isNight?null:v.key, o), isRec:isRecruit(w), last:lastKey(w.id, v, ctx), ...rotKeys(w.id, ctx),
       avg:avgHours(r), gCnt:isNight?0:((r.slotGNum[dg]||{})[v.key]||0), gDen:r.groupDen[dg]||0,
       nRate:rate(r.nightGNum[ng], r.nightGDen[ng]), bCnt:isNight?(r.bunchoNum[v.bunchoId]||0):0};
   });
   const cmp = isRotationVar(v) ? (a,b)=> rotCompare(a,b)||(a.cnt-b.cnt)||(a.fair-b.fair)||(a.rec-b.rec)||(a.sc-b.sc)||lastCmp(a,b)
             : isNight ? (a,b)=> (a.recentNight-b.recentNight)||(a.cnt-b.cnt)||(a.fair-b.fair)||(a.rec-b.rec)||(a.sc-b.sc)||lastCmp(a,b)
             : (a,b)=> (a.cnt-b.cnt)||(a.fair-b.fair)||(a.rec-b.rec)||(a.sc-b.sc)||lastCmp(a,b);
+  E.forEach(e=>{ e.sc=e.parts.reduce((x,p)=>x+p.v,0); });
   E.sort(cmp);
   const slotTxt=e=> v.key+' '+e.gCnt+'회/'+DAYGROUP_KR[dg]+' '+e.gDen+'일';
   const diff=(a,b)=>{
@@ -2334,10 +2347,17 @@ function explainAssignment(s, key){
   };
   return finishRank(out, E, diff, who, e=> isNight
     ? '야간 배정률('+ngKR+') '+pct(e.nRate)+' · '+v.bunchoId+'번초 '+e.bCnt+'회 · 평균 근무시간 '+e.avg.toFixed(2)+'h/일 · 당일 타 슬롯 '+e.raw+'개'
-    : (isRotationVar(v)?'06:30 배정률 '+pct(e.rotRate)+' · 마지막 '+md(e.rotLast)+' · ':'')+slotTxt(e)+' · 평균 근무시간 '+e.avg.toFixed(2)+'h/일 · 당일 타 슬롯 '+e.raw+'개');
+    : (isRotationVar(v)?'06:30 배정률 '+pct(e.rotRate)+' · 마지막 '+md(e.rotLast)+' · ':'')+slotTxt(e)+' · 평균 근무시간 '+e.avg.toFixed(2)+'h/일 · 당일 타 슬롯 '+e.raw+'개',
+    e=>[].concat(
+      isRotationVar(v) ? [['06:30 배정률', pct(e.rotRate)], ['마지막 06:30', md(e.rotLast)]] : [],
+      isNight ? [['전날 야간', e.recentNight ? '예' : '아니오']] : [],
+      [['당일 근무 수'+(e.isRec?'(신병 보정)':''), String(e.cnt)], ['시간대 공정성', e.fair.toFixed(2)], ['신병 순서', String(e.rec)],
+       ['종합 점수', e.sc.toFixed(3)], ['최근 수행일', md(e.last)]]));
 
   /* 순위 목록을 설명으로 정리 */
-  function finishRank(o, E, diff, cur, metric){
+  function finishRank(o, E, diff, cur, metric, keys){
+    // 편집 화면용 전체 순위 — keys: 정렬에 쓰는 비교 항목(위부터 차례로, 낮은 쪽이 우선), parts: 종합 점수 구성
+    o.order = E.map((e,k)=>({id:e.id, rank:k+1, metric:metric(e), keys:keys?keys(e):[], parts:e.parts||[], total:e.sc}));
     const i=E.findIndex(e=>e.id===cur);
     const me=E[i];
     if(!cur){ o.lines.push('미배정: 가용 인원이 없거나 수동으로 비워둔 슬롯입니다.'); }
@@ -2616,7 +2636,7 @@ if(typeof module!=='undefined' && module.exports){
     buildStats, invalidateStats, slotHours, schedHoursByWorker, dischargeDate, serviceProgress, rate, avgHours, stdev, cv, gini, shrunkRate, scaledCnt,
     // 배정
     generateDay, nightPool, mealForecast, messGroup, V2_ROLE_KEYS, v2DaySitSlot, v2GateHours, pHoursMap, GATE_HOURS, GATE_HOURS_FRI,
-    autoInputFor, assignMeal, mealCandidates, dayCandidates, nightCandidates, patrolCandidates, score, messRank, nextPrebookOff,
+    autoInputFor, assignMeal, mealCandidates, dayCandidates, nightCandidates, patrolCandidates, score, scoreParts, messRank, nextPrebookOff,
     // 검증
     validateSchedule, validateScheduleCached, prebookConflictsFor, repairRoleChange, repairKeyLabel,
     SCHED_KEYS, schedKeyGet, schedKeySet, explainAssignment, workHeatmap, dayWork, offByPrebook, isXmessDay, xmessRank, xmessCandidates, xmessEx,

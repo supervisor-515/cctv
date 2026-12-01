@@ -448,6 +448,27 @@ details.adv[open] summary{border-bottom:1px solid var(--line);margin-bottom:12px
 .picklist button{font:inherit;font-size:var(--fs-md);font-weight:600;text-align:left;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-ctl);padding:11px 14px;cursor:pointer}
 .picklist button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel2))}
 .picklist button.dim{color:var(--ink-faint);font-weight:500}
+.picklist .edrow{display:flex;gap:6px;align-items:stretch}
+.picklist .edrow>button.main{flex:1;min-width:0}
+.picklist .edrow>button.scb{flex:none;font-size:var(--fs-sm);font-weight:600;padding:0 12px;color:var(--acc)}
+.picklist button .rk{display:inline-block;min-width:3.2em;font-size:var(--fs-xs);font-weight:700;color:var(--acc);margin-right:6px}
+.picklist button .rk.cur{color:var(--ink-dim)}
+.picklist button.dim .rk{color:var(--ink-faint)}
+.picklist button .why.blk{color:var(--ink-faint)}
+.sctbl-w{overflow-x:auto;margin:4px 0 8px;max-height:44vh;overflow-y:auto}
+.sctbl{border-collapse:collapse;font-size:var(--fs-sm);width:100%;white-space:nowrap}
+.sctbl th{position:sticky;top:0;background:var(--panel);color:var(--ink-dim);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.sctbl td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.sctbl td.num{text-align:right;font-variant-numeric:tabular-nums}
+.sctbl tr{cursor:pointer}
+.sctbl tr.sel td{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:700}
+.sctbl tr.cur td small{color:var(--ink-faint);font-weight:500}
+.sctbl.parts tr{cursor:default}
+.sctbl.parts td.num{position:relative;min-width:84px}
+.sctbl.parts .bar{position:absolute;left:0;top:20%;height:60%;background:color-mix(in srgb,var(--acc) 22%,transparent);border-radius:3px;z-index:0}
+.sctbl.parts .bar.neg{background:color-mix(in srgb,var(--ok, #2a9d5b) 28%,transparent)}
+.sctbl.parts td.num span:last-child{position:relative;z-index:1}
+.sctbl.parts tr.tot td{font-weight:700;border-top:2px solid var(--line)}
 .prevline{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:var(--fs-sm)}
 .prevbox{font-size:var(--fs-sm)}
 .prevbox:empty{display:none}
@@ -1009,7 +1030,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.5.1</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.5.2</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1530,7 +1551,7 @@ body.ro .no-ro{display:none!important}
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.5.1"></script>
+<script src="engine.js?v=9.5.2"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -3031,17 +3052,39 @@ function openEdPick(key){
     schedKeySet(s, key, id, vDraft.orig);
     closeSheet('edSheet'); keepScroll(renderView);
   };
-  const ws=activeWorkers().slice();
+  // 순위: 엔진이 이 칸에 뽑는 순서(현재 배정자 → 1순위 → 2순위 …) — 규칙으로 정해지는 칸은 기존 목록 순서
+  let ex=null; try{ ex=explainAssignment(s, key, {rank:true}); }catch(e){ console.warn(e); }
+  const order = ex && ex.order ? ex.order : null;
+  const rankOf = new Map((order||[]).map(o=>[o.id, o]));
+  const blockOf = new Map(((ex&&ex.blocked)||[]).map(b=>[b.id, b.reason]));
+  let ws=activeWorkers().slice();
   if(cur && !ws.some(w=>w.id===cur) && W(cur)) ws.push(W(cur));
+  if(order){
+    const pos=new Map(order.map((o,i)=>[o.id,i]));
+    const grp=w=> w.id===cur ? 0 : pos.has(w.id) ? 1 : 2;   // 현재 → 순위 후보 → 제외 대상
+    ws=ws.map((w,i)=>({w,i})).sort((a,b)=> (grp(a.w)-grp(b.w)) || ((pos.get(a.w.id)??0)-(pos.get(b.w.id)??0)) || (a.i-b.i)).map(x=>x.w);
+  }
   const load=dayLoadInfo(s);
+  let nth=0;
   ws.forEach(w=>{
-    const b=el('button', w.id===cur?'on':'');
+    const o=rankOf.get(w.id), blk=!o && order ? blockOf.get(w.id) : null;
+    const row=el('div','edrow');
+    const b=el('button','main'+(w.id===cur?' on':'')+(blk?' dim':''));
+    if(order) b.appendChild(el('span','rk'+(w.id===cur?' cur':''), w.id===cur ? '현재' : o ? (++nth)+'순위' : '제외'));
     b.appendChild(el('span',null,esc(w.name)));
     b.appendChild(el('span','rt',esc(roleLabel(w))+(w.active?'':' · 비활성')+' · 이날 '+fmtH(load.h[w.id]||0)+' · 평균 '+(load.st[w.id]&&load.st[w.id].denom>0?avgHours(load.st[w.id]).toFixed(2)+'h':'—')));
+    if(blk) b.appendChild(el('span','why blk','후보 제외: '+esc(blk)));
     if(w.id!==cur) why(w.id).forEach(m=> b.appendChild(el('span','why','⚠ '+esc(m))));
     b.addEventListener('click',()=>pick(w.id));
-    list.appendChild(b);
+    row.appendChild(b);
+    if(order){
+      const sb=el('button','scb','점수'); sb.title='이 사람과 다른 후보의 점수 비교';
+      sb.addEventListener('click',()=>edScore(key, w.id, ex, pick));
+      row.appendChild(sb);
+    }
+    list.appendChild(row);
   });
+  if(order) body.appendChild(el('div','edsep','엔진이 이 칸에 뽑는 순서입니다(현재 배정자 다음 1순위가 가장 적합). [점수]를 누르면 후보별 점수를 비교합니다.'));
   body.appendChild(list);
   body.appendChild(el('div','edsep','또는'));
   const none=el('button','btn ghost full', isMeal||key==='duty'||key==='sit'||v2KeyLabel(key) ? '지정 해제' : '미배정으로 변경');
@@ -3050,6 +3093,65 @@ function openEdPick(key){
   body.appendChild(none);
   openSheet('edSheet');
   $('#edSheet .picklist').scrollTop=0;
+}
+/* 점수 보기 — 이 칸의 후보 순위표(비교 항목)와 고른 사람의 종합 점수 구성을 현재 배정자와 나란히 보여 준다 */
+function edScore(key, sel, ex, pick){
+  const s=vDraft.s, cur=schedKeyGet(s,key), info=edKeyInfo(s,key);
+  const order=ex.order, byId=new Map(order.map(o=>[o.id,o]));
+  // 순위 번호는 목록과 같게 — 현재 배정자는 '현재', 나머지는 1순위부터
+  const rk=new Map(); { let n=0; order.forEach(o=>{ if(o.id!==cur) rk.set(o.id, ++n); }); }
+  const rkTxt=id=> id===cur ? '현재' : rk.has(id) ? rk.get(id)+'순위' : '';
+  const body=$('#edBody'); body.innerHTML='';
+  body.appendChild(el('div','edsub','<b>'+esc(info.title.replace(/ 변경$/,''))+' · 점수 비교</b><br>왼쪽 항목부터 차례로 비교해 값이 낮은(날짜는 오래된) 사람이 먼저 뽑힙니다. 자동 배정은 하루 전체 칸을 함께 맞추므로, 이 순위는 이 칸만 놓고 본 순서입니다.'));
+  const cols=order.length ? order[0].keys.map(k=>k[0]) : [];
+  const wrap=el('div','sctbl-w'), t=el('table','sctbl');
+  const hr=el('tr'); ['순위','이름'].concat(cols).forEach(h=> hr.appendChild(el('th',null,esc(h)))); t.appendChild(hr);
+  order.forEach(o=>{
+    const tr=el('tr', (o.id===sel?'sel ':'')+(o.id===cur?'cur':''));
+    tr.appendChild(el('td','num', o.id===cur ? '현재' : String(rk.get(o.id))));
+    tr.appendChild(el('td',null, esc(nameOf(o.id))));
+    o.keys.forEach(k=> tr.appendChild(el('td','num', esc(k[1]))));
+    tr.addEventListener('click',()=>edScore(key, o.id, ex, pick));
+    t.appendChild(tr);
+  });
+  wrap.appendChild(t); body.appendChild(wrap);
+  // 고른 사람
+  const me=byId.get(sel), base=cur && cur!==sel ? byId.get(cur) : null;
+  const box=el('div','scme');
+  box.appendChild(el('div','edsep', esc(nameOf(sel))+(me ? ' — '+rkTxt(sel) : '')));
+  if(!me){
+    const b=(ex.blocked||[]).find(x=>x.id===sel);
+    box.appendChild(el('div','why', b ? '후보 제외: '+esc(b.reason) : '이 칸의 순위 후보가 아닙니다.'));
+  }else{
+    box.appendChild(el('div','hint', esc(me.metric)));
+    if(me.parts.length){
+      const pt=el('table','sctbl parts');
+      const h=el('tr'); ['종합 점수 구성 (낮을수록 우선)', nameOf(sel)].concat(base?[nameOf(cur)+' (현재)']:[]).forEach(x=>h.appendChild(el('th',null,esc(x)))); pt.appendChild(h);
+      const bv=k=> base ? ((base.parts.find(p=>p.k===k)||{}).v) : undefined;
+      const max=Math.max(1e-9, ...me.parts.map(p=>Math.abs(p.v)), ...(base?base.parts.map(p=>Math.abs(p.v)):[]));
+      const cell=v=>{ const td=el('td','num'); if(v===undefined){ td.textContent='—'; return td; }
+        td.appendChild(el('span','bar'+(v<0?' neg':''))).style.width=Math.round(Math.abs(v)/max*100)+'%';
+        td.appendChild(el('span',null,v.toFixed(3))); return td; };
+      const keys=[...new Set(me.parts.map(p=>p.k).concat(base?base.parts.map(p=>p.k):[]))];
+      keys.forEach(k=>{
+        const p=me.parts.find(x=>x.k===k)||(base&&base.parts.find(x=>x.k===k));
+        const tr=el('tr'); tr.appendChild(el('td',null,esc(p.label)));
+        tr.appendChild(cell((me.parts.find(x=>x.k===k)||{}).v));
+        if(base) tr.appendChild(cell(bv(k)));
+        pt.appendChild(tr);
+      });
+      const tot=el('tr','tot'); tot.appendChild(el('td',null,'합계'));
+      tot.appendChild(el('td','num',me.total.toFixed(3)));
+      if(base) tot.appendChild(el('td','num',base.total.toFixed(3)));
+      pt.appendChild(tot);
+      const pw=el('div','sctbl-w'); pw.appendChild(pt); box.appendChild(pw);
+    }
+  }
+  body.appendChild(box);
+  const two=el('div','two'); two.style.marginTop='12px';
+  const back=el('button','btn ghost full','목록으로'); back.addEventListener('click',()=>openEdPick(key));
+  const ok=el('button','btn full', sel===cur ? '현재 배정 유지' : '이 사람으로 변경'); ok.addEventListener('click',()=>pick(sel));
+  two.appendChild(back); two.appendChild(ok); body.appendChild(two);
 }
 /* 밥교대 변경 — 함께 바뀌는 칸을 앱 안에서 보여 주고, [적용]하면 임시 표에 반영 */
 function edMealPreview(key, id){
@@ -5291,11 +5393,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.5.1"></script>
+<script src="firebase-config.js?v=9.5.2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.5.1"></script>
+<script src="sync.js?v=9.5.2"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

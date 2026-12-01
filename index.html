@@ -1030,7 +1030,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.5.3</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.5.4</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1551,7 +1551,7 @@ body.ro .no-ro{display:none!important}
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.5.3"></script>
+<script src="engine.js?v=9.5.4"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -1669,7 +1669,8 @@ function activateTab(b){
   const v=b.dataset.v;
   MINE.userNav=true;
   vResolveDraft(()=>{
-    if(v==='view'){ const L=latestSchedDate(); $('#vDate').value = L||todayStr(); renderView(); }
+    // 근무표 탭: 이번 실행 중 사용자가 날짜를 옮겼으면 그 날짜 유지, 아니면 최신 표
+    if(v==='view'){ if(!vPinned){ const L=latestSchedDate(); $('#vDate').value = L||todayStr(); } renderView(); }
     // 생성 탭에서 고르던 값이 있으면(아직 생성 전) 그대로 돌아온다
     if(v==='gen' && !genKeep()){ const L=latestSchedDate(); $('#gDate').value = L? addDays(L,1) : todayStr(); refreshGenSelectors(); }
     showView(v);
@@ -2562,7 +2563,7 @@ function renderResultSummary(s){
   const tip=el('div','flexgap');tip.style.margin='10px 0';
   tip.appendChild(el('span','muted','배정 결과는 [근무표] 탭에서 확인 및 인쇄 가능합니다.'));
   const go=el('button','btn ghost sm','해당 근무표 확인');
-  go.addEventListener('click',()=>{ $('#vDate').value=s.date; renderView(); showView('view'); });
+  go.addEventListener('click',()=>{ $('#vDate').value=s.date; vPinned=true; renderView(); showView('view'); });
   tip.appendChild(go); box.appendChild(tip);
   box.appendChild(renderSchedTimeline(s));
   return box;
@@ -3180,9 +3181,11 @@ function schedToInput(s){
     prevDutyId:s.prevDutyId, prevSituationId:s.prevSituationId};
 }
 $('#vDate').addEventListener('click',()=>{ try{ if($('#vDate').showPicker) $('#vDate').showPicker(); }catch(e){} });
-$('#vDate').addEventListener('change',()=>{ const to=$('#vDate').value; if(vDraft) $('#vDate').value=vDraft.date; vResolveDraft(()=>{ $('#vDate').value=to; renderView(); }); });
-$('#vPrev').addEventListener('click',()=>{ vResolveDraft(()=>{ $('#vDate').value=addDays($('#vDate').value||todayStr(),-1); renderView(); }); });
-$('#vNext').addEventListener('click',()=>{ vResolveDraft(()=>{ $('#vDate').value=addDays($('#vDate').value||todayStr(),1); renderView(); }); });
+/* 사용자가 근무표 날짜를 직접 옮겼는가 — 앱을 다시 열기 전까지는 다른 탭에 다녀와도 그 날짜를 유지한다 */
+let vPinned=false;
+$('#vDate').addEventListener('change',()=>{ const to=$('#vDate').value; if(vDraft) $('#vDate').value=vDraft.date; vResolveDraft(()=>{ $('#vDate').value=to; vPinned=true; renderView(); }); });
+$('#vPrev').addEventListener('click',()=>{ vResolveDraft(()=>{ $('#vDate').value=addDays($('#vDate').value||todayStr(),-1); vPinned=true; renderView(); }); });
+$('#vNext').addEventListener('click',()=>{ vResolveDraft(()=>{ $('#vDate').value=addDays($('#vDate').value||todayStr(),1); vPinned=true; renderView(); }); });
 $('#vPrint').addEventListener('click',()=>window.print());
 $('#vCsv').addEventListener('click',()=>{
   const ds=$('#vDate').value; const s=DB.schedules[ds]; if(!s){alert('해당 일자의 근무표가 없습니다.');return;}
@@ -3376,7 +3379,7 @@ function renderCalDetail(who){
   hdr.appendChild(add);
   const go=el('button','btn sm'+(s?' ghost':' no-ro'), s?'근무표 보기':'해당 일자 생성');
   go.addEventListener('click',()=>{
-    if(s){ $('#vDate').value=ds; renderView(); showView('view'); }
+    if(s){ $('#vDate').value=ds; vPinned=true; renderView(); showView('view'); }
     else { $('#gDate').value=ds; refreshGenSelectors(); showView('gen'); }
   });
   hdr.appendChild(go);
@@ -3468,7 +3471,7 @@ function conflictBox(p, sheetId){
     const gen=el('button','btn ghost sm','다시 생성'); gen.type='button';
     gen.addEventListener('click',()=>{ if(sheetId) closeSheet(sheetId); $('#gDate').value=d; refreshGenSelectors(); showView('gen'); });
     const ed=el('button','btn ghost sm','편집'); ed.type='button';
-    ed.addEventListener('click',()=>{ if(sheetId) closeSheet(sheetId); $('#vDate').value=d; vDraft=null; vMode='edit'; renderView(); showView('view'); });
+    ed.addEventListener('click',()=>{ if(sheetId) closeSheet(sheetId); $('#vDate').value=d; vPinned=true; vDraft=null; vMode='edit'; renderView(); showView('view'); });
     r.appendChild(gen); r.appendChild(ed); box.appendChild(r);
   });
   return box;
@@ -4964,7 +4967,7 @@ function renderMineWeek(w, today){
   det.appendChild(mineDaySummary(w, ds));
   const acts=el('div','flexgap');
   const gv=el('button','btn ghost sm','해당 일자 근무표 전체'); gv.type='button';
-  gv.addEventListener('click',()=>{ MINE.userNav=true; $('#vDate').value=ds; renderView(); showView('view'); });
+  gv.addEventListener('click',()=>{ MINE.userNav=true; $('#vDate').value=ds; vPinned=true; renderView(); showView('view'); });
   const gc=el('button','btn ghost sm','달력에서 보기'); gc.type='button';
   gc.addEventListener('click',()=>{ MINE.userNav=true; calYM=ds.slice(0,7); calSelDate=ds; showView('cal'); });
   acts.appendChild(gv); acts.appendChild(gc); det.appendChild(acts);
@@ -5152,7 +5155,7 @@ function renderHeatCard(w){
         else if(e.state==='future') t+='근무표 미편성';
         else { const mk=workerDayMarks(s2, w.id); t+=(Math.round(e.h*10)/10)+'h'+(mk.roles.length?' · '+mk.roles.join('·'):'')+(mk.slots.length?' · '+mk.slots.join(', '):' · 근무 없음'); }
         detail.appendChild(el('span',null,esc(t)));
-        if(s2){ const go=el('button','btn ghost sm','근무표 보기'); go.type='button'; go.addEventListener('click',()=>{ $('#vDate').value=ds; vMode='view'; renderView(); showView('view'); }); detail.appendChild(go); }
+        if(s2){ const go=el('button','btn ghost sm','근무표 보기'); go.type='button'; go.addEventListener('click',()=>{ $('#vDate').value=ds; vPinned=true; vMode='view'; renderView(); showView('view'); }); detail.appendChild(go); }
       });
       cells.appendChild(c);
     }
@@ -5393,11 +5396,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.5.3"></script>
+<script src="firebase-config.js?v=9.5.4"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.5.3"></script>
+<script src="sync.js?v=9.5.4"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

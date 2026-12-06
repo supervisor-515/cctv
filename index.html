@@ -249,6 +249,103 @@ tr:last-child td{border-bottom:0}
 .tag.duty,.tag.sit,.tag.meal,.tag.patrol{background:color-mix(in srgb,currentColor 14%,transparent)}
 .tag.duty::before,.tag.sit::before,.tag.meal::before,.tag.patrol::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .tag.duty{color:var(--duty)} .tag.sit{color:var(--sit)} .tag.meal{color:var(--meal)} .tag.patrol{color:var(--patrol)}
+.tag.out{color:var(--sit);border:1px solid color-mix(in srgb,var(--sit) 50%,transparent);background:none}
+.tag.rel{color:var(--duty);border:1px solid color-mix(in srgb,var(--duty) 50%,transparent);background:none}
+/* 오늘 열외 확인 (생성 탭) */
+.seg2{display:flex;gap:4px;margin-left:auto}
+.seg2 button{font:inherit;font-size:var(--fs-xs);font-weight:700;color:var(--ink-dim);background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 9px;cursor:pointer}
+.seg2 button.on{color:var(--ink);border-color:var(--ink-dim)}
+.exstat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.exstat div{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-ctl);padding:7px 9px}
+.exstat b{display:block;font-size:var(--fs-lg);font-family:var(--mono)}
+.exstat b small{font-size:var(--fs-xs);color:var(--ink-faint)}
+.exstat span{font-size:var(--fs-xs);color:var(--ink-dim)}
+.exg{margin-top:12px}
+.exg-h{display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:800;color:var(--ink-dim);letter-spacing:.02em;margin-bottom:4px}
+.exg-h .n{font-family:var(--mono);color:var(--ink-faint);font-weight:600}
+.exr{display:grid;grid-template-columns:62px 1fr;gap:3px 10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.exr:last-child{border-bottom:0}
+.exr .nm{font-weight:700;font-size:var(--fs-sm);grid-row:span 2;overflow:hidden;text-overflow:ellipsis}
+.exr .why{display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:var(--fs-sm)}
+.exr .what{font-size:var(--fs-xs);color:var(--ink-dim)}
+.exr .src{font-size:10px;font-weight:700;color:var(--ink-faint);border:1px solid var(--line2);border-radius:4px;padding:0 4px}
+.exr .alert{color:var(--warn);font-weight:700;font-size:var(--fs-xs)}
+.extl{display:flex;gap:1.5px;height:10px;margin-top:3px;grid-column:2}
+.extl i{flex:1;height:10px;display:block;border-radius:2px;background:color-mix(in srgb,var(--ok) 55%,var(--panel2))}
+.extl i.x{background:var(--line2)}
+.extl i.n{background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)}
+.extl i.r{background:var(--duty)} .extl i.s{background:var(--sit)} .extl i.m{background:var(--meal)}
+.extl i.o{background:transparent;box-shadow:inset 0 0 0 1.5px var(--sit)}
+.extl i.g{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--duty) 70%,transparent) 0 2px,transparent 2px 4px),var(--panel2)}
+.extl b{flex:0 0 4px}
+.extlh{display:grid;grid-template-columns:62px 1fr;gap:10px;font-size:10px;color:var(--ink-faint);font-family:var(--mono)}
+.extlh div{display:grid;grid-template-columns:11fr 4px 5fr 4px 8fr;gap:1.5px;white-space:nowrap}
+.exleg{display:flex;gap:10px;flex-wrap:wrap;font-size:var(--fs-xs);color:var(--ink-dim);margin-top:10px}
+.exleg span{display:inline-flex;align-items:center;gap:4px}
+.exleg i{width:14px;height:8px;border-radius:2px;display:inline-block}
+.exok{font-size:var(--fs-sm);color:var(--ink-dim);margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.exok b{color:var(--ink)}
+.dlseg{margin:0 2px 8px}
+/* 근무표 점수 */
+.sc{background:var(--panel);border:1px solid var(--card-bd);border-radius:var(--r-card);padding:14px;box-shadow:var(--card-sh);margin-bottom:12px}
+.sc-top{display:flex;gap:14px;align-items:center}
+.ring{width:92px;height:92px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--v)*1%),var(--panel2) 0)}
+.ring>div{width:74px;height:74px;border-radius:50%;background:var(--panel);display:grid;place-items:center;text-align:center}
+.ring b{font-family:var(--mono);font-size:28px;line-height:1}
+.ring small{display:block;font-size:10px;color:var(--ink-faint);font-weight:700}
+.sc-sum{flex:1;min-width:0}
+.sc-sum .gr{display:flex;align-items:center;gap:6px;font-weight:800;font-size:var(--fs-lg)}
+.sc-sum .gr .bd{font-size:var(--fs-xs);font-weight:800;padding:2px 8px;border-radius:999px}
+.sc-sum p{margin:4px 0 0;font-size:var(--fs-sm);color:var(--ink-dim)}
+.sc-sum p.yd{font-size:var(--fs-xs);color:var(--ink-faint);margin-top:2px}
+.sc .cats{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+.sc .cat{display:grid;grid-template-columns:78px 1fr 54px;gap:8px;align-items:center;font-size:var(--fs-sm)}
+.sc .cat .l{font-weight:700}
+.sc .cat .bar{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.sc .cat .bar i{display:block;height:100%;border-radius:4px}
+.sc .cat .v{font-family:var(--mono);font-size:var(--fs-xs);text-align:right;color:var(--ink-dim)}
+.sc .cat .v b{color:var(--ink)}
+.sc .more{margin-top:10px;width:100%;font:inherit;font-size:var(--fs-sm);font-weight:700;color:var(--ink-dim);background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-ctl);padding:7px;cursor:pointer}
+.sc .ded{margin-top:10px;border-top:1px solid var(--line);padding-top:6px;display:none}
+.sc .ded.open{display:block}
+.sc .dg{font-size:var(--fs-xs);font-weight:800;color:var(--ink-faint);margin:8px 0 2px}
+.sc .dr{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:var(--fs-sm)}
+.sc .dr:last-child{border-bottom:0}
+.sc .dr .pt{font-family:var(--mono);font-weight:800;color:var(--err);text-align:right}
+.sc .dr .pt.w{color:var(--warn)}
+.sc .dr.good .pt{color:var(--ok)}
+.sc .dr .tx small{display:block;font-size:var(--fs-xs);color:var(--ink-faint)}
+.sc .dr .go{font:inherit;font-size:var(--fs-xs);font-weight:700;color:var(--acc);background:none;border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);border-radius:999px;padding:3px 9px;cursor:pointer;white-space:nowrap}
+.sc .trend h4{margin:14px 0 8px;font-size:var(--fs-sm);display:flex;align-items:center}
+.sc .trend h4 span{margin-left:auto;font-size:var(--fs-xs);color:var(--ink-faint);font-weight:600}
+.sc .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;align-items:end;height:96px}
+.sc .days .d{display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;cursor:pointer;background:none;border:0;font:inherit;color:inherit;padding:0}
+.sc .days .d i{display:block;width:100%;border-radius:5px 5px 2px 2px;min-height:2px}
+.sc .days .d b{font-family:var(--mono);font-size:var(--fs-xs)}
+.sc .days .d span{font-size:10px;color:var(--ink-faint)}
+.sc .days .d.cur span{color:var(--acc);font-weight:800}
+.live{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--card-bd);border-radius:999px;padding:6px 12px 6px 8px;box-shadow:var(--card-sh);font-size:var(--fs-sm);margin-bottom:10px}
+.live .mini{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-weight:800;font-size:var(--fs-sm)}
+.live .d{font-family:var(--mono);font-weight:800}
+.live .sp{flex:1}
+.edrow .scd{font-family:var(--mono);font-size:var(--fs-xs);font-weight:800;color:var(--ink-faint)}
+.edrow .scd.up{color:var(--ok)} .edrow .scd.dn{color:var(--err)}
+.csc{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:800;border-radius:999px;padding:0 5px;color:#0b0f14;background:var(--ok)}
+.csc.duty{background:var(--duty)} .csc.warn{background:var(--warn)} .csc.err{background:var(--err)}
+.screl{font-size:var(--fs-xs);color:var(--ink-dim);line-height:1.7}
+.screl table{width:100%;border-collapse:collapse;margin-top:6px}
+.screl td{padding:4px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.screl td:first-child{font-weight:700;color:var(--ink);width:84px}
+.screl td:last-child{text-align:right;font-family:var(--mono);white-space:nowrap;padding-left:6px}
+.dltot{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}
+.dltot div{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-ctl);padding:6px 9px}
+.dltot b{display:block;font-family:var(--mono);font-size:var(--fs-md)}
+.dltot span{font-size:var(--fs-xs);color:var(--ink-dim)}
+.lc .nx{font-style:normal;font-size:10px;font-weight:800;border-radius:4px;padding:0 4px;align-self:center}
+.lc .nx.c{color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.lc .nx.m{color:var(--meal);background:color-mix(in srgb,var(--meal) 18%,transparent)}
+.lc .nx.x{color:var(--patrol);background:color-mix(in srgb,var(--patrol) 18%,transparent)}
+.lc .nx.p{color:var(--ink-dim);background:color-mix(in srgb,var(--ink-dim) 18%,transparent)}
 .tag.nav{color:var(--ok);background:color-mix(in srgb,currentColor 14%,transparent)}
 .tag.nav::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .tag.recruit,.tag.kind{color:var(--ink-dim);border:1px solid var(--line2);background:none}
@@ -510,6 +607,13 @@ details.adv[open] summary{border-bottom:1px solid var(--line);margin-bottom:12px
 .exsum .none{color:var(--ink-faint);font-size:var(--fs-sm)}
 .exsum .e{border:1px solid var(--line2);color:var(--ink);border-radius:var(--r-chip);padding:3px 10px;font-size:var(--fs-sm)}
 .exsum .e .w{font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink-dim);margin-left:5px}
+.exsum .e.o{border-color:color-mix(in srgb,var(--sit) 60%,transparent)}
+.exsum .e.r{border-color:color-mix(in srgb,var(--duty) 60%,transparent)}
+.exsub{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.exsub .step-h{margin-bottom:8px;font-size:var(--fs-sm)}
+.chip.out.on{color:var(--ink);border-color:var(--sit);background:color-mix(in srgb,var(--sit) 16%,var(--panel2))}
+.chip.rel.on{color:var(--ink);border-color:var(--duty);background:color-mix(in srgb,var(--duty) 16%,var(--panel2))}
+.chip .src{font-size:10px;font-weight:700;color:var(--ink-faint);border:1px solid var(--line2);border-radius:4px;padding:0 4px}
 
 /* ---------- ①-b 달력 ---------- */
 .dayhdr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -1030,7 +1134,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.5.4</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.6.0</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1127,7 +1231,7 @@ body.ro .no-ro{display:none!important}
     <div class="field"><label>종류</label>
       <div class="kinds" id="pbKinds">
         <button data-k="vacation">휴가</button><button data-k="exday">주간 열외</button><button data-k="exboth">모두 열외</button><button data-k="duty">당직 예약</button>
-        <button data-k="situation">상황병 예약</button><button data-k="fueltruck">유조차 (정)</button><button data-k="fuelsub">유조차 (부)</button><button data-k="holiday">휴무일</button>
+        <button data-k="situation">상황병 예약</button><button data-k="outing">평일외출</button><button data-k="fueltruck">유조차 (정)</button><button data-k="fuelsub">유조차 (부)</button><button data-k="holiday">휴무일</button>
       </div>
       <select id="pbKind" style="display:none">
         <option value="vacation">휴가 (복귀일은 주간만 열외)</option>
@@ -1135,6 +1239,7 @@ body.ro .no-ro{display:none!important}
         <option value="exboth">모두 열외 (분모 제외)</option>
         <option value="duty">당직 예약</option>
         <option value="situation">상황병 예약</option>
+        <option value="outing">평일외출</option>
         <option value="fueltruck">유조차 운전병 (주간 월~일)</option>
         <option value="fuelsub">유조차 대체 (부)</option>
       </select>
@@ -1257,12 +1362,18 @@ body.ro .no-ro{display:none!important}
           <div class="chips" id="gExChips"></div>
           <p class="smallnote" style="margin:10px 0 0">근무자 선택 시 시간대 열외 설정이 표시됩니다. 표시 막대는 좌측부터 <b>아침·오전·오후·야간</b> 열외 상태입니다.
             저녁(17:30~21:30)은 역할 고정 슬롯이므로 열외 대상이 아닙니다. ‘분모 제외’는 종일 열외 시에만 적용됩니다.</p>
+          <div id="gOutBox"></div>
         </div>
       </div>
       <div>
         <div class="step">
           <div class="step-h"><span class="no">4</span>미리보기</div>
           <div id="gPreview" class="prevbox"></div>
+        </div>
+        <div class="step">
+          <div class="step-h"><span class="no">5</span>오늘 열외 확인
+            <div class="seg2" id="gExMode"><button type="button" class="on" data-v="grp">사유별</button><button type="button" data-v="name">이름순</button></div></div>
+          <div id="gExCheck"></div>
         </div>
         <div class="runbar">
           <button class="btn" id="gRun">자동 배정 실행</button>
@@ -1447,6 +1558,17 @@ body.ro .no-ro{display:none!important}
       </div>
       <div id="sStatus" style="margin-top:10px"></div>
     </div>
+    <div class="panel screl" style="margin-top:14px">
+      <h2>근무표 점수 기준</h2>
+      100점에서 항목별로 감점합니다. 항목마다 최대 감점이 있어 한 가지 문제로 점수가 크게 떨어지지 않습니다. 점수는 표시용이며 자동 배정에는 쓰이지 않습니다.
+      <table>
+        <tr><td>규칙 · 40</td><td>미배정 칸 −8 · 규칙 위반(인접 연속·전날 야간자 아침 등) −10 · 야간 2연속 −5 · 3연속 −10</td><td>최대 −40</td></tr>
+        <tr><td>공정성 · 30</td><td>평소 많이 선 인원 추가 배정 · 오늘 근무시간 편차 · 시간대 배정률이 높은 인원 배정</td><td>최대 −30</td></tr>
+        <tr><td>휴식 · 20</td><td>하루 3회 이상 투입 −2/명 · 야간 다음날 이른 주간 −2 · 밥교대 야간 투입 −4</td><td>최대 −20</td></tr>
+        <tr><td>순번 · 10</td><td>06:30 순번 건너뜀 −3 · 밥교대 7일 간격 미달 −5 · 배식조 이틀 연속 −3</td><td>최대 −10</td></tr>
+      </table>
+      <div style="margin-top:6px">등급: <b style="color:var(--ok)">90↑ 매우 좋음</b> · <b style="color:var(--duty)">80↑ 좋음</b> · <b style="color:var(--warn)">65↑ 보통</b> · <b style="color:var(--err)">65 미만 점검 필요</b></div>
+    </div>
   </section>
 
   <!-- 백업 · 데이터 -->
@@ -1551,7 +1673,7 @@ body.ro .no-ro{display:none!important}
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.5.4"></script>
+<script src="engine.js?v=9.6.0"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -2045,9 +2167,11 @@ function refreshGenSelectors(){
       if(fi && fi.wid===p.wid) exMarkFuel(fi); else exMarkFull(p.wid, true);
     });
   }
+  setGenOutFrom(existing, ds, prev);
   renderExChips();
   renderFuelNotice(ds); renderCtrlNotice();
   $('#gNextHoliday').checked = existing? !!existing.nextWorkHoliday : dayGroup(addDays(ds,1),false)==='weekend' || isHolidayDate(addDays(ds,1));
+  renderOutChips();
   // 전날 당직/상황병: 전날 v1 표가 있으면 자동·비활성, 없거나 전날이 열람용 과거(v2) 표이면 직접 입력 활성화
   const pd=$('#gPrevDuty'), ps=$('#gPrevSit'), pv=$('#gPrevView');
   if(prev){
@@ -2169,12 +2293,19 @@ function renderExChips(){
   const sum=$('#gExSummary'), box=$('#gExChips');
   sum.innerHTML='';
   const exList=list.filter(w=>exSetOf(w.id).size);
-  if(!exList.length){
+  const ds=$('#gDate').value||todayStr(), oi=genOutInput();
+  const extra=[...oi.outing.map(id=>['o', id, '외출 '+outingTime(ds)]), ...oi.religion.map(id=>['r', id, '종교 '+RELIGION_SLOT])];
+  if(!exList.length && !extra.length){
     sum.appendChild(el('span','none','열외자 없음: 근무자 선택 후 시간대를 지정하십시오.'));
   }else{
     exList.forEach(w=>{
       const e=el('div','e','<b>'+esc(w.name)+'</b>');
       e.appendChild(el('span','w', esc(exLabel(w.id)+(genEx.omit.has(w.id)?' · 분모제외':''))));
+      sum.appendChild(e);
+    });
+    extra.forEach(([c,id,txt])=>{
+      const e=el('div','e '+c,'<b>'+esc(nameOf(id))+'</b>');
+      e.appendChild(el('span','w', esc(txt)));
       sum.appendChild(e);
     });
   }
@@ -2269,6 +2400,72 @@ function exPanelFuel(w, p, redraw){
   p.appendChild(lab);
   return p;
 }
+/* ---------- 평일외출 · 종교 (3단계 열외 아래) ----------
+   today: 당일 외출 · next: 다음날 외출 · rel: 종교(일요일만, 매주 비어서 시작). src: 칩 출처 표시(전날 표·일정) */
+const genOut = { today:new Set(), next:new Set(), rel:new Set(), src:{} };
+function setGenOutFrom(existing, ds, prev){
+  genOut.src={};
+  if(existing){
+    genOut.today=new Set(existing.outing||[]); genOut.next=new Set(existing.nextOuting||[]); genOut.rel=new Set(existing.religion||[]);
+    // 엔진이 slotEx에 합쳐 저장한 외출(금 15:30·16:30)·종교(09:30) 칸은 칩으로 보여 주므로 시간대 열외에서 뺀다
+    const strip=(ids, units)=> ids.forEach(id=>{
+      const set=genEx.units[id]; if(!set || DAY_SLOTS.every(u=>set.has(u))) return;
+      units.forEach(u=>set.delete(u)); if(!set.size) delete genEx.units[id];
+    });
+    strip(genOut.today, outingDaySlots(ds)); strip(genOut.rel, [RELIGION_SLOT]);
+    return;
+  }
+  const fromPrev = prev ? (prev.nextOuting||[]) : [], pbT=prebookOutingIds(ds), pbN=prebookOutingIds(addDays(ds,1));
+  genOut.today=new Set([...fromPrev, ...pbT]); genOut.next=new Set(pbN); genOut.rel=new Set();
+  fromPrev.forEach(id=> genOut.src['t'+id]='전날 표');
+  pbT.forEach(id=>{ if(!genOut.src['t'+id]) genOut.src['t'+id]='일정'; });
+  pbN.forEach(id=> genOut.src['n'+id]='일정');
+}
+/* 엔진에 넘길 값 — 휴무일·평일이 아닌 날은 비운다(엔진도 같은 규칙으로 거른다) */
+function genOutInput(){
+  const ds=$('#gDate').value||todayStr(), act=id=>{ const w=W(id); return !!(w && w.active); };
+  return {
+    outing: outingDayOk(ds, $('#gHoliday').checked) ? [...genOut.today].filter(act) : [],
+    nextOuting: outingDayOk(addDays(ds,1), $('#gNextHoliday').checked) ? [...genOut.next].filter(act) : [],
+    religion: religionDayOk(ds) ? [...genOut.rel].filter(act) : [],
+  };
+}
+function renderOutChips(){
+  const box=$('#gOutBox'); if(!box) return;
+  const ds=$('#gDate').value||todayStr(), nds=addDays(ds,1);
+  const list=DB.workers.filter(w=>w.active), md=d=>calMd(d)+'('+DOW_KR[dow(d)]+')';
+  box.innerHTML='';
+  const sec=(title, small, key, set, cls, note, lockMsg)=>{
+    const s=el('div','exsub');
+    s.appendChild(el('div','step-h', esc(title)+'<div class="sp"></div><small>'+esc(small)+'</small>'));
+    const c=el('div','chips');
+    if(lockMsg) c.appendChild(el('span','muted', esc(lockMsg)));
+    else list.forEach(w=>{
+      const on=set.has(w.id), ch=el('div','chip '+cls+(on?' on':''));
+      ch.appendChild(el('span',null,esc(w.name)));
+      if(on && genOut.src[key+w.id]) ch.appendChild(el('span','src', esc(genOut.src[key+w.id])));
+      ch.addEventListener('click',()=>{
+        if(set.has(w.id)) set.delete(w.id); else set.add(w.id);
+        delete genOut.src[key+w.id];
+        renderOutChips(); renderExChips(); previewGen();
+      });
+      c.appendChild(ch);
+    });
+    s.appendChild(c);
+    if(note && !lockMsg){ const n=el('p','smallnote', esc(note)); n.style.margin='6px 0 0'; s.appendChild(n); }
+    box.appendChild(s);
+  };
+  const fri=dow(ds)===5, okT=outingDayOk(ds, $('#gHoliday').checked), okN=outingDayOk(nds, $('#gNextHoliday').checked);
+  sec('당일 외출', md(ds)+(okT?' '+outingTime(ds):''), 't', genOut.today, 'out',
+    (fri ? '15:30·16:30·17:30·18:30·19:30·20:30' : '17:30·18:30·19:30·20:30')+' 칸과 17:00 순찰에서 제외됩니다. 다음날 밥교대여도 17:30은 대체됩니다.',
+    okT ? null : '휴무일에는 외출 체크를 쓰지 않습니다.');
+  sec('다음날 외출', md(nds)+(okN?' '+outingTime(nds):''), 'n', genOut.next, 'out',
+    '다음날 밥교대·배식조 후보에서 자동 제외됩니다.',
+    okN ? null : '다음날이 휴무일이라 외출 체크를 쓰지 않습니다.');
+  if(religionDayOk(ds))
+    sec('종교', md(ds)+' '+RELIGION_SLOT+' 칸만 열외', 'r', genOut.rel, 'rel',
+      '선택한 인원은 09:30~10:30 칸만 열외됩니다. 밥교대·배식조에는 영향이 없습니다.');
+}
 function multiVal(sel){ return Array.from(sel.selectedOptions).map(o=>o.value).filter(Boolean); }
 
 /* ----- 생성 전 미리보기 (DB 변경 금지) ----- */
@@ -2286,6 +2483,7 @@ function genInput(){
     nextMessIds:[$('#gNextMess0').value||'', $('#gNextMess1').value||''],
     prevDutyId:$('#gPrevDuty').value||null, prevSituationId:$('#gPrevSit').value||null,
     ...genExPayload(),
+    ...genOutInput(),
   };
 }
 function buildPreviewCtx(){
@@ -2361,6 +2559,36 @@ function previewGen(){
     box.appendChild(lp);
   }
 
+  // 평일외출 · 종교
+  if(inp.outing.length){
+    const lo=el('div','ln'); lo.appendChild(el('span','k','당일 외출'));
+    inp.outing.forEach(id=> lo.appendChild(el('span','pill', esc(nameOf(id)+' '+outingTime(ds)))));
+    box.appendChild(lo);
+    if(sim && sim.nextMealId && inp.outing.includes(sim.nextMealId)){
+      const ls=el('div','ln'); ls.appendChild(el('span','k','17:30'));
+      const sub=sim.fixed && sim.fixed['17:30'];
+      ls.appendChild(sub ? el('span','pill', esc('다음날 밥교대 '+nameOf(sim.nextMealId)+'(외출) → 17:30·순찰 '+nameOf(sub)+' 대체'))
+                         : el('span','miss','17:30 대체 인원 없음'));
+      box.appendChild(ls);
+    }
+  }
+  if(inp.nextOuting.length){
+    const ln=el('div','ln'); ln.appendChild(el('span','k','다음날 외출'));
+    inp.nextOuting.forEach(id=> ln.appendChild(el('span','pill', esc(nameOf(id)))));
+    ln.appendChild(el('span','muted','밥교대·배식조 제외'));
+    box.appendChild(ln);
+  }
+  if(inp.religion.length){
+    const lr=el('div','ln'); lr.appendChild(el('span','k','종교'));
+    inp.religion.forEach(id=> lr.appendChild(el('span','pill', esc(nameOf(id)))));
+    lr.appendChild(el('span','muted', RELIGION_SLOT+' 칸 열외'));
+    box.appendChild(lr);
+  }
+  if(sim && (inp.outing.length || inp.nextOuting.length)){
+    const rc=validateSchedule(sim).filter(m=>/외출자|외출 시간 겹침/.test(m));
+    if(rc.length){ const lc=el('div','ln'); lc.appendChild(el('span','k','역할 확인')); rc.forEach(m=> lc.appendChild(el('span','miss', esc(m)))); box.appendChild(lc); }
+  }
+
   // 당일 밥교대 예상
   const m1=el('div','ln'); m1.appendChild(el('span','k','당일 밥교대'));
   const mg=mealGroup(ds,ctx.workHoliday);
@@ -2431,7 +2659,116 @@ function previewGen(){
     sim.warnings.forEach(w=> wl.appendChild(el('span','miss', esc(w))));
     box.appendChild(wl);
   }
+  renderExCheck(ds, sim);
 }
+/* ----- 오늘 열외 확인 — 미리보기(생성 결과 예상) 기준으로 누가 왜 어느 칸에서 빠지는지 ----- */
+let exCheckMode='grp';
+const EXG=['종일 열외','일부 열외','생성 시 자동 배정 (예상)','내일 관련 (오늘 근무 영향 없음)'];
+function exCheckReasons(ds, S){
+  const R=new Map();   // id -> [{g, cls, label, what, src}]  g: EXG 순번
+  const add=(id,g,cls,label,what,src)=>{ if(!id) return; if(!R.has(id)) R.set(id,[]); R.get(id).push({g,cls,label,what,src:src||null}); };
+  const pbs=prebookOn(ds), prev=prevV1Sched(ds), carry=prev?schedNextMessIds(prev):[];
+  activeWorkers().forEach(w=>{
+    if(!exSetOf(w.id).size) return;
+    const pb=pbs.find(p=>p.wid===w.id && ['vacation','exday','exboth','fueltruck','fuelsub'].includes(p.kind));
+    const label = pb ? (pb.kind==='vacation' && ds===pb.end && pb.end!==pb.start ? '휴가 복귀' : PREBOOK_KR[pb.kind]) : '시간대 열외';
+    const what = isFuelEx(w.id) ? exLabel(w.id)
+               : genEx.omit.has(w.id) ? 'CCTV 전체·분모 제외'+(pb && pb.end>ds ? ' (~'+calMd(pb.end)+')' : '') : exLabel(w.id);
+    add(w.id, exIsFull(w.id)?0:1, 'ex', label, what, pb?'일정':null);
+  });
+  add(S.dutyId,0,'duty','당직','당일 당직 — CCTV 전체 제외');
+  add(S.prevDutyId,0,'duty','전날 당직','21:30 고정 · 근무취침으로 나머지 제외');
+  add(S.prevSituationId,0,'sit','전날 상황병','20:30 고정 · 근무취침으로 나머지 제외');
+  (S.messIds||[]).forEach(id=>add(id,0,'patrol','배식조','당일 배식조 — CCTV·순찰·밥교대 전체 제외', carry.includes(id)?'전날 표':null));
+  add(S.situationId,1,'sit','상황병','14:30 고정 · 나머지 주간 제외');
+  add(S.mealId,1,'meal','밥교대','07:00~18:30 밥교대 · 주간 제외 · 야간은 부족할 때만');
+  add(S.nextDutyId,1,'duty','다음날 당직','19:30 고정 · 오늘 야간 제외');
+  add(S.nextSituationId,1,'sit','다음날 상황병','18:30 고정 · 오늘 야간 제외');
+  (S.outing||[]).forEach(id=>add(id,1,'out','외출', outingTime(ds)+' — '+(dow(ds)===5?'15:30~20:30':'17:30~20:30')+' 칸, 17:00 순찰 제외', genOut.src['t'+id]));
+  (S.religion||[]).forEach(id=>add(id,1,'rel','종교', RELIGION_SLOT+' 칸 열외'));
+  if(dow(ds)===6) sabbathWorkers().forEach(w=>add(w.id,1,'ex','안식교','07:30~14:30 열외 · 밥교대·배식조 제외'));
+  const sub=S.fixed && S.fixed['17:30'];
+  if(sub && sub!==S.nextMealId) add(sub,2,'meal','17:30 대체','17:30 고정·순찰 (다음날 밥교대 외출)');
+  if(S.nextMealId) add(S.nextMealId, S.nextMealAuto?2:1, 'meal','다음날 밥교대',
+    (S.outing||[]).includes(S.nextMealId) ? '오늘 외출 — 17:30은 대체 · 오늘 야간 제외' : '17:30 고정·순찰 · 16:30·오늘 야간 제외');
+  (S.nextMessIds||[]).forEach(id=>add(id, S.nextMessAuto?2:1, 'patrol','다음날 배식조','오늘 야간 제외'));
+  (S.nextOuting||[]).forEach(id=>add(id,3,'out','다음날 외출','다음날 밥교대·배식조 후보 제외', genOut.src['n'+id]));
+  return R;
+}
+/* 24칸 = 주간 11 | 저녁 5 | 야간 8 (번초당 2칸). a=배정 가능 x=열외 n=저녁(역할 고정 칸, 판단 대상 아님) */
+function exCheckCells(ds, S, pctx, dayOk, nightOk, id){
+  const out=S.outing||[], rel=S.religion||[], fx=S.fixed||{}, c=[];
+  DAY_SLOTS.forEach(sl=>{
+    if(fx[sl]===id) c.push(id===S.situationId?'s':'r');
+    else if(id===S.mealId) c.push('m');
+    else if(out.includes(id) && outingDaySlots(ds).includes(sl)) c.push('o');
+    else if(rel.includes(id) && sl===RELIGION_SLOT) c.push('g');
+    else if(sl==='16:30' && fx['17:30']===id) c.push('x');   // 17:30과 인접
+    else c.push(dayOk.has(id) && !slotExcluded(pctx,id,sl) ? 'a' : 'x');
+  });
+  EVENING.forEach(sl=>{
+    if(fx[sl]===id) c.push(sl==='17:30' ? 'm' : (sl==='18:30'||sl==='20:30') ? 's' : 'r');
+    else if(out.includes(id) && OUTING_EVE.includes(sl)) c.push('o');
+    else c.push('n');
+  });
+  NIGHT_BUNCHO.forEach(b=>{ const k = nightOk.has(id) && !slotExcluded(pctx,id,'N'+b.id) ? 'a' : 'x'; c.push(k,k); });
+  return c;
+}
+function renderExCheck(ds, S){
+  const box=$('#gExCheck'); if(!box) return;
+  box.innerHTML='';
+  if(!S){ box.appendChild(el('span','muted','미리보기를 만들 수 없어 표시하지 않습니다.')); return; }
+  const pctx={...S, bothEx:[...(S.bothEx||[]),...(S.messIds||[])], nightEx:[...(S.nightEx||[]),...(S.nextMessIds||[])]};
+  const dayOk=new Set(dayCandidates(ds,pctx).map(w=>w.id));
+  const nightOk=new Set(nightCandidates(ds,pctx).filter(w=>w.id!==S.mealId).map(w=>w.id));
+  const act=activeWorkers(), R=exCheckReasons(ds, S);
+  const cells={}; act.forEach(w=>{ cells[w.id]=exCheckCells(ds,S,pctx,dayOk,nightOk,w.id); });
+  const alerts=validateSchedule(S).filter(m=>/외출자|외출 시간 겹침/.test(m));
+  const today=act.filter(w=>(R.get(w.id)||[]).some(r=>r.g<=2));
+  const stat=el('div','exstat');
+  stat.innerHTML='<div><b>'+today.length+'<small>/'+act.length+'</small></b><span>열외·역할 인원</span></div>'
+    +'<div><b>'+act.filter(w=>cells[w.id].slice(0,11).includes('a')).length+'</b><span>주간 배정 가능</span></div>'
+    +'<div><b>'+act.filter(w=>cells[w.id].slice(16).includes('a')).length+'</b><span>야간 배정 가능</span></div>';
+  box.appendChild(stat);
+  box.appendChild(el('div','extlh','<span></span><div><span>06:30 주간 16:30</span><span></span><span>저녁</span><span></span><span>야간 22:30~05:30</span></div>'));
+  const tl=c=> '<div class="extl">'+c.map((k,i)=>(i===11||i===16?'<b></b>':'')+'<i class="'+(k==='a'?'':k)+'"></i>').join('')+'</div>';
+  const row=(id, rs, withTl)=>{
+    const r=el('div','exr'); r.appendChild(el('div','nm', esc(nameOf(id))));
+    const why=el('div','why');
+    rs.forEach(x=>{ why.appendChild(el('span','tag '+x.cls, esc(x.label))); if(x.src) why.appendChild(el('span','src', esc(x.src))); });
+    alerts.filter(m=>m.includes(nameOf(id))).forEach(m=> why.appendChild(el('span','alert','⚠ '+esc(m))));
+    why.appendChild(el('span','what', esc(rs.map(x=>x.what).join(' / '))));
+    r.appendChild(why);
+    if(withTl) r.insertAdjacentHTML('beforeend', tl(cells[id]));
+    return r;
+  };
+  const grp=(title, n)=>{ const g=el('div','exg'); g.appendChild(el('div','exg-h', esc(title)+' <span class="n">'+n+'</span>')); box.appendChild(g); return g; };
+  if(exCheckMode==='grp'){
+    EXG.forEach((t,gi)=>{
+      const ids=[...R.keys()].filter(id=>R.get(id).some(r=>r.g===gi)); if(!ids.length) return;
+      const g=grp(t, ids.length);
+      ids.forEach(id=> g.appendChild(row(id, R.get(id).filter(r=>r.g===gi), gi<3)));
+    });
+  }else{
+    const ids=[...R.keys()].sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'ko'));
+    if(ids.length){ const g=el('div','exg'); ids.forEach(id=> g.appendChild(row(id, R.get(id), R.get(id).some(r=>r.g<3)))); box.appendChild(g); }
+  }
+  const prev=prevV1Sched(ds), pn=prev && prev.night ? [...new Set(Object.values(prev.night).filter(Boolean))] : [];
+  if(pn.length){
+    const g=grp('규칙상 제한', 1), r=el('div','exr');
+    r.appendChild(el('div','nm','전날 야간'));
+    r.appendChild(el('div','why','<span class="what">'+esc(pn.map(nameOf).join(' · '))+' — 아침(06:30~08:30) 배정 금지</span>'));
+    g.appendChild(r);
+  }
+  box.appendChild(el('div','exleg','<span><i style="background:color-mix(in srgb,var(--ok) 55%,var(--panel2))"></i>배정 가능</span><span><i style="background:var(--line2)"></i>열외</span>'
+    +'<span><i style="background:var(--duty)"></i>당직</span><span><i style="background:var(--sit)"></i>상황병</span><span><i style="background:var(--meal)"></i>밥교대</span>'
+    +'<span><i style="box-shadow:inset 0 0 0 1.5px var(--sit)"></i>외출</span><span><i style="background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)"></i>저녁 고정 칸</span>'));
+  const normal=act.filter(w=>!(R.get(w.id)||[]).some(r=>r.g<=1));
+  box.appendChild(el('div','exok','정상 배정 <b>'+normal.length+'명</b> <span class="muted">(다음날 밥교대·배식조 예상 포함)</span>'+(normal.length?' · '+normal.map(w=>esc(w.name)).join(', '):'')));
+}
+$$('#gExMode button').forEach(b=>b.addEventListener('click',()=>{
+  exCheckMode=b.dataset.v; $$('#gExMode button').forEach(x=>x.classList.toggle('on',x===b)); previewGen();
+}));
 $('#gHoliday').addEventListener('change', refreshFuelLock);
 ['#gSit','#gNextSit'].forEach(id=> $(id).addEventListener('change', renderCtrlNotice));
 /* 안식교 안내 — 생성 시 엔진이 자동으로 열외에 더한다(아래 열외 칩에는 따로 표시하지 않음) */
@@ -2448,7 +2785,8 @@ $('#gReload').addEventListener('click', refreshGenSelectors);
 $('#gStaleBtn').addEventListener('click', refreshGenSelectors);
 // 손댄 것으로 보는 입력: 역할 표·휴무일 체크·열외 칩/패널 (날짜·기간 칸은 제외)
 $('#gen').addEventListener('change', e=>{ const t=e.target; if(t.closest('.matrix,#gExChips,.expanel') || t.id==='gHoliday' || t.id==='gNextHoliday') genTouch(); }, true);
-$('#gen').addEventListener('click', e=>{ if(e.target.closest('#gExChips,.expanel,#gExSummary')) genTouch(); }, true);
+$('#gen').addEventListener('click', e=>{ if(e.target.closest('#gExChips,.expanel,#gExSummary,#gOutBox')) genTouch(); }, true);
+['#gHoliday','#gNextHoliday'].forEach(id=> $(id).addEventListener('change',()=>{ renderOutChips(); renderExChips(); }));
 $('#gDate').addEventListener('change', refreshGenSelectors);
 
 $('#gRun').addEventListener('click',()=>{
@@ -2880,6 +3218,10 @@ function renderView(){
     if(s.workHoliday) meta.appendChild(el('span','pill','직장 휴무일'));
     if(s.nextWorkHoliday) meta.appendChild(el('span','pill','다음날 휴무'));
     if(s.v2) meta.appendChild(el('span','pill','열람용 과거(v2)'));
+    const nm=ids=> ids.map(id=>esc(nameOf(id))).join(' · ');
+    if(!s.v2 && s.outing && s.outing.length) meta.appendChild(el('span','pill','<span class="tag out">외출</span> '+nm(s.outing)+' <span class="muted">'+esc(outingTime(ds))+'</span>'));
+    if(!s.v2 && s.nextOuting && s.nextOuting.length) meta.appendChild(el('span','pill','다음날 외출 · '+nm(s.nextOuting)));
+    if(!s.v2 && s.religion && s.religion.length) meta.appendChild(el('span','pill','종교 '+RELIGION_SLOT+' · '+nm(s.religion)));
   }
   if(meta.children.length) body.appendChild(meta);
   if(!s){ const ro=document.body.classList.contains('ro')||document.body.classList.contains('guest');
@@ -2888,6 +3230,7 @@ function renderView(){
   const changed=vChangedKeys();
   const ed = editing ? {orig:vDraft.orig, changed, onPick:openEdPick} : null;
   if(editing) body.appendChild(el('div','edbanner','<b>근무표 편집</b><span>수정 대상 슬롯의 [변경]을 선택하십시오. 저장 전까지 데이터에 반영되지 않습니다.</span>'));
+  if(!s.v2){ const sc = editing ? renderLiveScore(s, vDraft.orig) : renderScoreCard(s); if(sc) body.appendChild(sc); }
   const issues = editing ? validateSchedule(s) : validateScheduleCached(s);
   if(!s.v2) renderStatusLine(body, s, issues, editing);
   body.appendChild(renderRoleCards(s, ed));
@@ -2899,9 +3242,10 @@ function renderView(){
   const whoRow=el('div','who no-print'); whoRow.appendChild(el('span',null,'내 근무 강조'));
   if(window.MY_WORKER) whoRow.style.display='none';   // 구성원 계정은 본인이 자동 강조
   const whoSel=el('select'); fillSelect(whoSel, activeWorkers(), {blank:'— 선택 안 함 —', selected:meGet()||null});
-  whoSel.addEventListener('change',()=>{ meSet(whoSel.value); renderView(); });
+  whoSel.addEventListener('change',()=>{ meSet(whoSel.value); vFocus=null; renderView(); });
   whoRow.appendChild(whoSel); body.appendChild(whoRow);
-  body.appendChild(renderSchedTimeline(s, whoSel.value||null, ed));
+  const focus = vFocus && vFocus.date===ds ? vFocus.id : null;
+  body.appendChild(renderSchedTimeline(s, focus||whoSel.value||null, ed));
   if(!editing && !s.v2) body.appendChild(el('p','smallnote no-print','슬롯 또는 역할 카드를 선택하면 세부 배정 사유를 확인할 수 있습니다.'));
   if(!s.v2){
     const dl=renderDayLoad(s, whoSel.value||null, editing?vDraft.orig:null), np=renderNightPool(s, whoSel.value||null);
@@ -2936,44 +3280,147 @@ function renderView(){
   }
 }
 
+/* ----- 근무표 점수 — 확인 화면 카드 · 편집 중 배지 · 바로가기 ----- */
+const GRADE_VAR={ok:'var(--ok)', duty:'var(--duty)', warn:'var(--warn)', err:'var(--err)'};
+let scoreOpen=false, vFocus=null;   // vFocus: 감점 내역 [칸 보기]로 잠시 강조할 사람 {date, id}
+function scoreGo(s, go){
+  if(go.key){ if(vMode==='edit' && vDraft) openEdPick(go.key); else openWhy(s, go.key); return; }
+  vFocus={date:s.date, id:go.id};
+  keepScroll(renderView);
+  const r=$('#vBody .r1.me'); if(r) r.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function renderScoreCard(s){
+  const sc=scoreScheduleCached(s); if(!sc) return null;
+  const gc=GRADE_VAR[sc.grade.c], short=n=> String(n).replace(/^(이병|일병|상병|병장)\s+/,'');
+  const prevS=DB.schedules[addDays(s.date,-1)], ps=prevS ? scoreScheduleCached(prevS) : null, d=ps ? sc.total-ps.total : 0;
+  const top=sc.items[0], catL=k=>SCORE_CATS.find(c=>c.k===k).l;
+  const card=el('div','sc no-print no-ro');
+  card.innerHTML='<div class="sc-top"><div class="ring" style="--v:'+sc.total+';--c:'+gc+'"><div><div><b>'+sc.total+'</b><small>/ 100</small></div></div></div>'
+    +'<div class="sc-sum"><div class="gr">근무표 점수 <span class="bd" style="color:'+gc+';background:color-mix(in srgb,'+gc+' 16%,transparent)">'+sc.grade.l+'</span></div>'
+    +'<p>'+(top ? '감점 '+sc.items.length+'건 · 최대 감점: '+esc(catL(top.cat))+'('+esc(top.text)+')' : '감점 없음')+'</p>'
+    +(ps ? '<p class="yd">어제 '+ps.total+' → 오늘 '+sc.total+(d ? ' <span style="color:'+(d>0?'var(--ok)':'var(--err)')+'">'+(d>0?'▲':'▼')+Math.abs(d)+'</span>' : '')+'</p>' : '')+'</div></div>';
+  const cats=el('div','cats');
+  sc.cats.forEach(c=>{
+    const r=c.val/c.max, col= r>=.9?'var(--ok)': r>=.75?'var(--duty)': r>=.5?'var(--warn)':'var(--err)';
+    cats.insertAdjacentHTML('beforeend','<div class="cat"><span class="l">'+c.l+'</span><div class="bar"><i style="width:'+(r*100)+'%;background:'+col+'"></i></div><span class="v"><b>'+c.val+'</b>/'+c.max+'</span></div>');
+  });
+  card.appendChild(cats);
+  const mb=el('button','more'), ded=el('div','ded'+(scoreOpen?' open':'')); mb.type='button';
+  const setMb=()=>{ mb.textContent = scoreOpen ? '감점 내역 접기 ▴' : '감점 내역 보기 ▾'; };
+  setMb(); mb.addEventListener('click',()=>{ scoreOpen=!scoreOpen; ded.classList.toggle('open', scoreOpen); setMb(); });
+  SCORE_CATS.forEach(c=>{
+    const its=sc.items.filter(i=>i.cat===c.k);
+    if(!its.length && c.k!=='rule') return;
+    ded.appendChild(el('div','dg',c.l));
+    if(!its.length){ ded.appendChild(el('div','dr good','<span class="pt">✓</span><div class="tx">미배정·규칙 위반 없음<small>편성 등급 tier '+s.tier+' ('+esc(TIER_KR[s.tier]||'')+')</small></div><span></span>')); return; }
+    its.forEach(i=>{
+      const r=el('div','dr','<span class="pt'+(i.pt<=2?' w':'')+'">−'+i.pt+'</span><div class="tx">'+esc(i.text)+(i.sub?'<small>'+esc(i.sub)+'</small>':'')+'</div>');
+      if(i.go){
+        const g=el('button','go', esc(i.go.id ? short(nameOf(i.go.id))+' 칸 보기 ›' : i.go.key.slice(2)+(i.go.key[0]==='N'?'번초':'')+' 보기 ›'));
+        g.type='button'; g.addEventListener('click',()=>scoreGo(s, i.go)); r.appendChild(g);
+      }else r.appendChild(el('span'));
+      ded.appendChild(r);
+    });
+  });
+  card.appendChild(mb); card.appendChild(ded);
+  // 최근 7일 추이 — 막대를 누르면 그날 표로
+  const days=[6,5,4,3,2,1,0].map(i=>addDays(s.date,-i)), vals=days.map(x=>{ const t=DB.schedules[x]; const r=t ? scoreScheduleCached(t) : null; return r ? r.total : null; });
+  const got=vals.filter(v=>v!=null), tr=el('div','trend');
+  tr.appendChild(el('h4',null,'최근 7일 근무표 점수<span>평균 '+Math.round(got.reduce((a,b)=>a+b,0)/got.length)+'점</span>'));
+  const dd=el('div','days');
+  days.forEach((x,i)=>{
+    const v=vals[i], b=el('button','d'+(x===s.date?' cur':'')); b.type='button';
+    b.innerHTML='<b>'+(v==null?'—':v)+'</b><i style="height:'+(v==null?0:Math.max(2,(v-40)*1.1))+'px;background:'+(v==null?'none':GRADE_VAR[scoreGrade(v).c])+'"></i><span>'+DOW_KR[dow(x)]+'</span>';
+    b.title=calMd(x)+(v==null?' 근무표 없음':' '+v+'점');
+    if(v!=null && x!==s.date) b.addEventListener('click',()=>{ $('#vDate').value=x; renderView(); window.scrollTo({top:0, behavior:'smooth'}); });
+    dd.appendChild(b);
+  });
+  tr.appendChild(dd); card.appendChild(tr);
+  return card;
+}
+function renderLiveScore(s, orig){
+  const now=scoreSchedule(s), was=scoreScheduleCached(orig) || scoreSchedule(orig); if(!now) return null;
+  const gc=GRADE_VAR[now.grade.c], d=now.total-(was?was.total:now.total);
+  return el('div','live no-print','<div class="mini" style="background:color-mix(in srgb,'+gc+' 20%,transparent);color:'+gc+'">'+now.total+'</div><b>편집 중 점수</b><span class="sp"></span>'
+    +(was ? '<span class="muted">저장된 표 '+was.total+'</span>' : '')
+    +(d ? '<span class="d" style="color:'+(d>0?'var(--ok)':'var(--err)')+'">'+(d>0?'▲':'▼')+Math.abs(d)+'</span>' : ''));
+}
+/* 편집 후보마다 이 칸만 바꿨을 때의 점수 변화 */
+function scoreDeltaText(base, t){
+  const sc=scoreSchedule(t); if(!sc || !base) return null;
+  const parts=sc.cats.map((c,i)=>{ const x=c.val-base.cats[i].val; return x ? c.l+' '+(x>0?'+':'−')+Math.abs(x) : null; }).filter(Boolean);
+  return {d:sc.total-base.total, parts};
+}
+
 /* 사람별 이 표 근무시간 + 전날까지 하루 평균 — 편집할 때 누구를 넣을지 고르기 쉽게 덜 선 사람부터 */
 const fmtH=x=> (Math.round(x*10)/10)+'h';
 function dayLoadInfo(s){
   const ty = dayType(s.date, s.workHoliday);   // 같은 종류(평일 / 주말·휴일) 기록만
   const st = buildStats(s.date, null, false, ty), nPrev=statDates(ty).filter(d=>d<s.date).length;
-  const pool=activeWorkers().filter(w=>inAvgPool(w, st, minDaysFor(nPrev))).map(w=>avgHours(st[w.id]));
-  return {st, h:schedHoursByWorker(s), mean: pool.length ? pool.reduce((a,b)=>a+b,0)/pool.length : null};
+  const pool=activeWorkers().filter(w=>inAvgPool(w, st, minDaysFor(nPrev))).map(w=>st[w.id]);
+  const m=f=> pool.length ? pool.reduce((a,r)=>a+f(r),0)/pool.length : null;
+  return {st, h:schedHoursByWorker(s), sp:schedHoursSplit(s),
+    mean:{all:m(avgHours), cctv:m(dlAvgC), non:m(dlAvgN)}};
 }
+/* 보기별 하루 평균 — 합계(공정성 지표와 같음) / CCTV / CCTV 외 */
+const dlAvgN=r=> r.denom>0 ? r.nonHours/r.denom : r.nonHours;
+const dlAvgC=r=> avgHours(r)-dlAvgN(r);
+let dayLoadView='cctv';
+const DL_NOTE={
+  cctv:'CCTV = 주간 칸 + 야간 번초(2h) + 저녁 고정 칸(17:30~21:30)이며, 밥교대·배식조·순찰은 제외합니다. 평균도 CCTV 시간으로 계산합니다.',
+  all:'합계 = CCTV + 밥교대(월~목 5h·금 4.5h·주말·휴일 2h) + 배식조(토 2h·그 외 3h) + 순찰 가중. 칩의 작은 표시는 CCTV 외, 평균은 합계(공정성 지표 동일) 기준입니다.',
+  non:'CCTV 외 = 밥교대 + 배식조 + 순찰 가중(07:30·17:30 근무자, 17:00 추가 순찰)입니다. 해당 근무가 있는 인원만 표시됩니다.'};
 function renderDayLoad(s, who, orig){
-  const {st, h, mean}=dayLoadInfo(s), oh=orig?schedHoursByWorker(orig):null;
-  const avg=id=> st[id]&&st[id].denom>0 ? avgHours(st[id]) : null;
+  const {st, sp, mean}=dayLoadInfo(s), osp=orig?schedHoursSplit(orig):null, v=dayLoadView;
+  const part=(m,id)=> m[id]||{c:0,m:0,x:0,p:0}, non=r=>r.m+r.x+r.p;
+  const val=(m,id)=>{ const r=part(m,id); return v==='cctv' ? r.c : v==='non' ? non(r) : r.c+non(r); };
+  const avgF = v==='cctv' ? dlAvgC : v==='non' ? dlAvgN : avgHours;
+  const avg=id=> st[id]&&st[id].denom>0 ? avgF(st[id]) : null, mv=mean[v];
   const short=n=> String(n).replace(/^(이병|일병|상병|병장)\s+/,'');   // 한눈에 보이게 계급은 뺀다
+  const r1=x=>Math.round(x*10)/10;
   // 당일 당직·상황병만 제외 (밥교대·배식조는 근무시간이 산입되므로 함께 표시)
   const roleIds=new Set([s.dutyId, s.situationId].filter(Boolean));
   const ws=activeWorkers().filter(w=>!roleIds.has(w.id)), on=ws.filter(w=>presentOn(w, s.date, s)), off=ws.filter(w=>!presentOn(w, s.date, s));
+  const list = v==='non' ? on.filter(w=>non(part(sp,w.id))>0) : on;
   // 이날 시간별 한 줄(적은 시간부터), 줄 안에서는 평균이 낮은 사람부터 — 누구를 넣을지 위에서 고르면 된다
   const groups=new Map();
-  on.slice().sort((a,b)=> (h[a.id]||0)-(h[b.id]||0) || (avg(a.id)??0)-(avg(b.id)??0))
-    .forEach(w=>{ const t=h[w.id]||0; if(!groups.has(t)) groups.set(t,[]); groups.get(t).push(w); });
+  list.slice().sort((a,b)=> val(sp,a.id)-val(sp,b.id) || (avg(a.id)??0)-(avg(b.id)??0))
+    .forEach(w=>{ const t=r1(val(sp,w.id)); if(!groups.has(t)) groups.set(t,[]); groups.get(t).push(w); });
   const box=el('div','load no-print');
-  box.appendChild(el('div','band-h','개인별 근무 현황<span class="r">당일 · 일일 평균</span><span class="sp"></span><small>'+(mean!=null?'부대 평균 '+mean.toFixed(2)+'h':'')+'</small>'));
+  box.appendChild(el('div','band-h','개인별 근무 현황<span class="r">당일 · 일일 평균</span><span class="sp"></span><small>'+(mv!=null?'부대 평균 '+mv.toFixed(2)+'h'+(v==='cctv'?' (CCTV)':v==='non'?' (CCTV 외)':''):'')+'</small>'));
+  const seg=el('div','seg2 dlseg');
+  [['cctv','CCTV'],['all','합계'],['non','CCTV 외']].forEach(([k,l])=>{
+    const b=el('button', k===v?'on':null, l); b.type='button';
+    b.addEventListener('click',()=>{ dayLoadView=k; box.replaceWith(renderDayLoad(s, who, orig)); });
+    seg.appendChild(b);
+  });
+  box.appendChild(seg);
+  const sum=f=> on.reduce((a,w)=>a+f(part(sp,w.id)),0);
+  box.appendChild(el('div','dltot','<div><b>'+fmtH(sum(r=>r.c+non(r)))+'</b><span>오늘 합계</span></div><div><b>'+fmtH(sum(r=>r.c))+'</b><span>CCTV</span></div><div><b>'+fmtH(sum(non))+'</b><span>CCTV 외</span></div>'));
   const card=el('div','load-box');
-  groups.forEach((list,t)=>{
+  if(!groups.size) card.appendChild(el('div','muted','CCTV 외 근무가 있는 인원이 없습니다.'));
+  groups.forEach((ws2,t)=>{
     const ln=el('div','load-ln');
     ln.appendChild(el('div','hh'+(t?'':' z'), fmtH(t)));
     const cs=el('div','cs');
-    list.forEach(w=>{
-      const a=avg(w.id), d= a==null||mean==null ? 0 : a-mean, chg=oh && (oh[w.id]||0)!==t;
+    ws2.forEach(w=>{
+      const a=avg(w.id), d= a==null||mv==null ? 0 : a-mv, r=part(sp,w.id), chg=osp && r1(val(osp,w.id))!==t;
+      let tags='';
+      if(v==='all' && non(r) && r.c) tags+='<i class="nx c">CCTV '+fmtH(r.c)+'</i>';
+      if(r.m) tags+='<i class="nx m">밥교대 '+fmtH(r.m)+'</i>';
+      if(r.x) tags+='<i class="nx x">배식조 '+fmtH(r.x)+'</i>';
+      if(r.p && v!=='cctv') tags+='<i class="nx p">순찰 '+fmtH(r.p)+'</i>';
       const c=el('span','lc'+(d>0.1?' hi':d<-0.1?' lo':'')+(w.id===who?' me':'')+(chg?' chg':''),
-        esc(short(w.name))+'<i>'+(a==null?'신규':a.toFixed(2))+'</i>');
-      c.title=w.name+' · 이날 '+fmtH(t)+(chg?' (기존 '+fmtH(oh[w.id]||0)+')':'')+' · 하루 평균 '+(a==null?'—':a.toFixed(2)+'h');
+        esc(short(w.name))+tags+'<i>'+(a==null?'신규':a.toFixed(2))+'</i>');
+      c.title=w.name+' · CCTV '+fmtH(r.c)+' · CCTV 외 '+fmtH(non(r))+(chg?' (기존 '+fmtH(val(osp,w.id))+')':'')+' · 하루 평균 '+(a==null?'—':a.toFixed(2)+'h');
       cs.appendChild(c);
     });
     ln.appendChild(cs); card.appendChild(ln);
   });
   box.appendChild(card);
+  box.appendChild(el('div','exleg','<span><i style="background:var(--acc)"></i>CCTV</span><span><i style="background:var(--meal)"></i>밥교대</span><span><i style="background:var(--patrol)"></i>배식조</span><span><i style="background:var(--ink-dim)"></i>순찰</span>'));
   if(off.length) box.appendChild(el('div','off','열외: '+off.map(w=>esc(short(w.name))).join(', ')));
-  box.appendChild(el('p','smallnote','당일 당직·상황병 제외. 야간 2h, 밥교대(월~목 5h·금 4.5h·주말·휴일 2h), 배식조(토 2h·그 외 3h) 포함. 평균은 '+(dayType(s.date,s.workHoliday)==='we'?'주말·휴일':'평일')+' 근무표만 계산. 좌측: 당일 근무시간, 성명 우측: 전일 기준 일일 평균시간. 주황: 부대 평균 초과, 녹색: 평균 미만'+(oh?', 점선: 편집 변경 인원':'')+'. 순찰 가중 포함 (공정성 지표 산출 기준과 동일).'));
+  box.appendChild(el('p','smallnote', DL_NOTE[v]+' 당일 당직·상황병 제외. 평균은 '+(dayType(s.date,s.workHoliday)==='we'?'주말·휴일':'평일')+' 근무표만 계산. 좌측: 당일 시간, 성명 우측: 전일 기준 일일 평균. 주황: 부대 평균 초과, 녹색: 평균 미만'+(osp?', 점선: 편집 변경 인원':'')+'.'));
   return box;
 }
 
@@ -3066,6 +3513,7 @@ function openEdPick(key){
     ws=ws.map((w,i)=>({w,i})).sort((a,b)=> (grp(a.w)-grp(b.w)) || ((pos.get(a.w.id)??0)-(pos.get(b.w.id)??0)) || (a.i-b.i)).map(x=>x.w);
   }
   const load=dayLoadInfo(s);
+  const baseScore = isMeal ? null : scoreSchedule(s);
   let nth=0;
   ws.forEach(w=>{
     const o=rankOf.get(w.id), blk=!o && order ? blockOf.get(w.id) : null;
@@ -3074,6 +3522,10 @@ function openEdPick(key){
     if(order) b.appendChild(el('span','rk'+(w.id===cur?' cur':''), w.id===cur ? '현재' : o ? (++nth)+'순위' : '제외'));
     b.appendChild(el('span',null,esc(w.name)));
     b.appendChild(el('span','rt',esc(roleLabel(w))+(w.active?'':' · 비활성')+' · 이날 '+fmtH(load.h[w.id]||0)+' · 평균 '+(load.st[w.id]&&load.st[w.id].denom>0?avgHours(load.st[w.id]).toFixed(2)+'h':'—')));
+    if(baseScore && w.id!==cur){
+      const sd=scoreDeltaText(baseScore, schedKeySet(clone(s), key, w.id, vDraft.orig));
+      if(sd) b.appendChild(el('span','scd'+(sd.d>0?' up':sd.d<0?' dn':''), '점수 '+(sd.d>0?'+'+sd.d:sd.d<0?'−'+Math.abs(sd.d):'±0')+(sd.parts.length?' · '+esc(sd.parts.join(' · ')):'')));
+    }
     if(blk) b.appendChild(el('span','why blk','후보 제외: '+esc(blk)));
     if(w.id!==cur) why(w.id).forEach(m=> b.appendChild(el('span','why','⚠ '+esc(m))));
     b.addEventListener('click',()=>pick(w.id));
@@ -3086,6 +3538,7 @@ function openEdPick(key){
     list.appendChild(row);
   });
   if(order) body.appendChild(el('div','edsep','엔진이 이 칸에 뽑는 순서입니다(현재 배정자 다음 1순위가 가장 적합). [점수]를 누르면 후보별 점수를 비교합니다.'));
+  if(baseScore) body.appendChild(el('div','edsep','점수 변화는 이 칸만 바꿨을 때 기준입니다. 저장 전까지 위 배지에 반영됩니다.'));
   body.appendChild(list);
   body.appendChild(el('div','edsep','또는'));
   const none=el('button','btn ghost full', isMeal||key==='duty'||key==='sit'||v2KeyLabel(key) ? '지정 해제' : '미배정으로 변경');
@@ -3218,7 +3671,7 @@ function ymTitle(ym){ const [y,m]=ym.split('-'); return y+'년 '+Number(m)+'월'
 function ymShift(ym,n){ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+pad(d.getMonth()+1); }
 const calMd=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8));
 const PREBOOK_TAGCLS={vacation:'ex', exday:'ex', exboth:'ex', duty:'duty', situation:'sit',
-                      fueltruck:'patrol', fuelsub:'patrol'};
+                      fueltruck:'patrol', fuelsub:'patrol', outing:'out'};
 
 /* 그날 그 일정이 실제로 뜻하는 것 — 엔진(autoInputFor·applyFuelTruckEx)과 같은 규칙.
    휴가 마지막 날(복귀일)은 주간만 열외, 그날 야간부터 투입된다. */
@@ -3237,6 +3690,7 @@ function pbDayInfo(p, ds){
     return {word:'유조차', cls:'cw-fuel', label:'유조차 (정)', cond:cond+' (분모 제외)'};
   }
   if(p.kind==='duty') return {word:'당직예약', cls:'cw-duty', label:'당직 예약', cond:'당직 지정'};
+  if(p.kind==='outing') return {word:'외출', cls:'cw-sit', label:'평일외출', cond:'외출 '+outingTime(ds)};
   return {word:'상황예약', cls:'cw-sit', label:'상황병 예약', cond:'상황병 지정'};
 }
 
@@ -3333,6 +3787,7 @@ function renderCal(){
     dn.appendChild(el('span',null,String(Number(ds.slice(8)))));
     if(hn) dn.appendChild(el('span','hol',esc(hn)));
     else if(s&&s.workHoliday) dn.appendChild(el('span','hol','휴무'));
+    if(mode==='status' && s && !s.v2){ const sc=scoreScheduleCached(s); if(sc) dn.appendChild(el('span','csc no-ro '+sc.grade.c, String(sc.total))); }
     cell.appendChild(dn);
     calCellWords(ds, mode, who).forEach(w=> cell.appendChild(el('div','cw '+w.cls, esc(w.t))));
     cell.addEventListener('click',()=>{
@@ -3573,12 +4028,13 @@ function renderPrebookForm(){
   const keep=$('#pbWho').value;
   fillSelect($('#pbWho'), list, {blank:'— 선택 —', selected:keep||null});
   // 당직/상황 예약은 하루, 유조차 운전병은 주 단위(자동 월~일)라 종료일 입력 숨김
-  $('#pbEndField').style.display = (kind==='duty'||kind==='situation'||kind==='fueltruck') ? 'none' : '';
+  $('#pbEndField').style.display = (kind==='duty'||kind==='situation'||kind==='fueltruck'||kind==='outing') ? 'none' : '';
   if(!$('#pbStart').value) $('#pbStart').value=todayStr();
   const st=$('#pbKindNote');
   if(kind==='fueltruck') st.innerHTML='<div class="hint">유조차 운전병: 선택 일자가 포함된 주(월~일) 전체로 등록되며 CCTV 근무에서 전체 열외(분모 제외)됩니다. 단, 당직/상황병 편성 일자는 부 운전병이 유조차를 운행하므로 해당 역할 근무는 정상 투입됩니다.</div>';
   else if(kind==='fuelsub') st.innerHTML='<div class="hint">유조차 대체(부 운전병): 정 운전병의 당직 편성 등으로 운행 불가 시 지정하십시오. 지정 기간 동안 CCTV 근무에서 전체 열외됩니다.</div>';
   else if(kind==='vacation') st.innerHTML='<div class="hint">휴가 복귀일(최종일)은 주간만 열외되며, 당일 야간 번초부터 근무 투입 대상입니다.</div>';
+  else if(kind==='outing') st.innerHTML='<div class="hint">평일외출: 월~목 17:30~21:00, 금 16:00~21:30. 전날 표의 다음날 밥교대·배식조와 당일 표의 외출 시간 칸에서 제외되며, 생성 탭 \'다음날 외출\'·\'당일 외출\'에 자동 체크됩니다.</div>';
   else if(kind==='exboth') st.innerHTML='<div class="hint">해당 기간 전 슬롯 열외 처리되며 통계 분모(근무표 수)에서도 제외됩니다.</div>';
   else st.innerHTML='';
 }
@@ -3641,12 +4097,14 @@ $('#pbAdd').addEventListener('click',()=>{
   const st=$('#pbStatus');
   if(!wid){ st.innerHTML='<div class="err">근무자를 선택하십시오.</div>'; return; }
   if(!start){ st.innerHTML='<div class="err">시작 일자를 선택하십시오.</div>'; return; }
+  if(kind==='outing' && (dayGroup(start,false)==='weekend' || isHolidayDate(start))){ st.innerHTML='<div class="err">평일외출은 평일에만 등록할 수 있습니다.</div>'; return; }
   if(kind==='fueltruck'){
     const mon=weekMonday(start), old=DB.prebook.find(p=>p.kind==='fueltruck' && p.start===mon && p.id!==pbEditId);
     if(old && old.wid!==wid && !confirm(calMd(mon)+' 주 유조차 운전병이 이미 '+nameOf(old.wid)+'(으)로 등록돼 있습니다.\n'+nameOf(wid)+'(으)로 바꿀까요?')) return;
   }
   // 수정: 원래 일정을 빼고 같은 id로 다시 넣는다
   if(pbEditId) DB.prebook=DB.prebook.filter(x=>x.id!==pbEditId);
+  if(kind==='outing'){ end=start; DB.prebook=DB.prebook.filter(p=>!(p.kind==='outing' && p.wid===wid && p.start===start)); }
   if(kind==='duty'||kind==='situation'){
     end=start;
     // 당직/상황병 예약은 날짜당 1명 — 같은 날짜 기존 예약은 교체
@@ -3661,7 +4119,7 @@ $('#pbAdd').addEventListener('click',()=>{
   const p=normPrebook({id:pbEditId||undefined,kind,wid,start,end});
   DB.prebook.push(p);
   save();
-  st.innerHTML='<div class="ok">✓ '+esc(PREBOOK_KR[kind]+' · '+nameOf(wid)+' · '+p.start+(p.end!==p.start?' ~ '+p.end:''))+(pbEditId?' 수정 완료되었습니다.':' 등록 완료되었습니다.')+'</div>';
+  st.innerHTML='<div class="ok">✓ '+esc(PREBOOK_KR[kind]+' · '+nameOf(wid)+' · '+p.start+(p.end!==p.start?' ~ '+p.end:''))+(pbEditId?' 수정 완료되었습니다.':kind==='outing'?' 등록되었습니다.':' 등록 완료되었습니다.')+'</div>';
   // 이미 생성된 표와 충돌 검사 — 사전등록은 소급 적용되지 않으므로 재생성/수정 안내
   { const cb=conflictBox(p, 'pbSheet'); if(cb) st.appendChild(cb); }
   $('#pbEnd').value='';
@@ -5396,11 +5854,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.5.4"></script>
+<script src="firebase-config.js?v=9.6.0"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.5.4"></script>
+<script src="sync.js?v=9.6.0"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

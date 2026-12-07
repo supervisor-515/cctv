@@ -1134,7 +1134,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.6.0</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.6.1</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1535,7 +1535,9 @@ body.ro .no-ro{display:none!important}
     <div class="panel">
       <div class="wgrid">
         <div class="field"><label>순찰 가산시간 (07:30·17:00)</label><input type="number" id="sPatrol" step="0.1"></div>
+        <div class="field"><label>카운트 기준일</label><input type="date" id="sCountFrom"></div>
       </div>
+      <p class="smallnote" style="margin:6px 0 0">기준일부터 근무시간·시간대 배정률·야간 배정률·당직/상황병 횟수를 새로 셉니다(배정 공정성과 [카운트] 전체 보기 기준). 06:30·밥교대·배식조·순찰 순번과 마지막 수행일은 계속 이어서 셉니다. 월별 보기는 그 달 기록을 그대로 보여 줍니다. 비우면 전체 기록을 씁니다.</p>
       <div class="row" style="margin-top:12px">
         <label class="sw"><input type="checkbox" id="s1430"> 휴무일에도 14:30 당일 상황병 고정</label>
       </div>
@@ -1673,7 +1675,7 @@ body.ro .no-ro{display:none!important}
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.6.0"></script>
+<script src="engine.js?v=9.6.1"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -1696,6 +1698,8 @@ const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
 /* 통계에 들어가는 근무표 날짜 — 열람용 과거(v2) 표는 제외하고 평일('wd') / 주말·휴일('we') 분리 */
 function statDates(type){ return Object.keys(DB.schedules).filter(d=> !DB.schedules[d].v2 && (!type || dayType(d, DB.schedules[d].workHoliday)===type)); }
+/* 누적 비교(전체 보기·배정)에 들어가는 날짜 — 카운트 기준일부터 */
+function baseDates(type){ const cf=countFromDate(); return statDates(type).filter(d=>d>=cf); }
 /* 카운트 화면의 평일 / 주말·휴일 / 전체 */
 let cType='wd';
 const cTypeNow=()=> cType;
@@ -3356,7 +3360,7 @@ function scoreDeltaText(base, t){
 const fmtH=x=> (Math.round(x*10)/10)+'h';
 function dayLoadInfo(s){
   const ty = dayType(s.date, s.workHoliday);   // 같은 종류(평일 / 주말·휴일) 기록만
-  const st = buildStats(s.date, null, false, ty), nPrev=statDates(ty).filter(d=>d<s.date).length;
+  const st = buildStats(s.date, null, false, ty), nPrev=baseDates(ty).filter(d=>d<s.date).length;
   const pool=activeWorkers().filter(w=>inAvgPool(w, st, minDaysFor(nPrev))).map(w=>st[w.id]);
   const m=f=> pool.length ? pool.reduce((a,r)=>a+f(r),0)/pool.length : null;
   return {st, h:schedHoursByWorker(s), sp:schedHoursSplit(s),
@@ -4151,8 +4155,8 @@ function renderCount(){
   // 그 범위에 실제로 포함된 사람 중 평균 계산 대상만
   const fairHours=ws.filter(countFair).map(w=>avgHours(st[w.id]));
   const kpi=$('#cKpi'); kpi.innerHTML='';
-  const totalSched=statDates(cTypeNow()).filter(d=>!month||d.slice(0,7)===month).length;
-  addKpi(kpi,month?'생성된 근무표 ('+month+')':'생성된 근무표', totalSched+'일');
+  const totalSched=(month ? statDates(cTypeNow()).filter(d=>d.slice(0,7)===month) : baseDates(cTypeNow())).length;
+  addKpi(kpi,month?'생성된 근무표 ('+month+')':countFromDate()?'근무표 ('+calMd(countFromDate())+'~)':'생성된 근무표', totalSched+'일');
   addKpi(kpi,'근무자', ws.length+'명');
   const cvPct=cv(fairHours)*100;
   const cvBadge = totalSched>=7 && fairHours.length>=2 ? (cvPct<10?['균등','ok']:cvPct<18?['보통','warn']:['편차','hi']) : null;
@@ -4232,7 +4236,7 @@ function countStats(){ return viewStats(countMonth(), cTypeNow()); }
    비신병·비운항병(활성) + 그 범위 근무일이 최소 기준 이상(7일, 범위의 근무표가 적으면 그 25%) */
 function minDaysFor(nSched){ return Math.max(1, Math.min(7, Math.ceil(nSched*0.25))); }
 function inAvgPool(w, st, minDays){ const r=st[w.id]; return isFairW(w) && !!r && r.denom >= minDays; }
-function countMinDays(){ const m=countMonth(); return minDaysFor(statDates(cTypeNow()).filter(d=>!m||d.slice(0,7)===m).length); }
+function countMinDays(){ const m=countMonth(); return minDaysFor((m ? statDates(cTypeNow()).filter(d=>d.slice(0,7)===m) : baseDates(cTypeNow())).length); }
 function countFair(w){
   return inAvgPool(w, countStats(), countMinDays());
 }
@@ -4771,6 +4775,7 @@ function renderNavSlotChecks(){
 }
 function renderSettings(){
   $('#sPatrol').value=DB.settings.patrolBonus;
+  $('#sCountFrom').value=DB.settings.countFrom||'';
   $('#s1430').checked=DB.settings.enable1430OnHoliday;
   renderNavSlotChecks();
   const g=$('#wGrid'); g.innerHTML='';
@@ -4782,6 +4787,7 @@ function renderSettings(){
 }
 $('#sSave').addEventListener('click',()=>{
   DB.settings.patrolBonus=Number($('#sPatrol').value)||0;
+  DB.settings.countFrom=$('#sCountFrom').value||'';
   DB.settings.enable1430OnHoliday=$('#s1430').checked;
   $$('#wGrid input').forEach(inp=>{ DB.settings.weights[inp.dataset.w]=Number(inp.value)||0; });
   // 운항병 고정 슬롯 (DAY_SLOTS 순서 유지)
@@ -5476,7 +5482,7 @@ function renderMineStats(w){
     box.appendChild(sg);
   }
   const mty = MINE.dtype||'wd';
-  const dates=statDates(mty).filter(d=>!range || (d>=range.from && d<=range.to)).sort();
+  const dates=(range ? statDates(mty).filter(d=>d>=range.from && d<=range.to) : baseDates(mty)).sort();
   const st = viewStats(range, mty), r=st[w.id];
   const minD=minDaysFor(dates.length);
   const pool=activeWorkers().filter(x=>inAvgPool(x, st, minD));
@@ -5724,7 +5730,7 @@ function renderMore(){
   $('#mAcctSub').classList.toggle('cta', !ro && !logged);
   const sy=$('#mSync'); sy.textContent = ro?'열람 전용': logged?'연결됨':'미연결'; sy.className='mv'+(logged||ro?' okv':'');
   const st=buildStats(null,null,false,'wd');
-  const wdN=statDates('wd').length;
+  const wdN=baseDates('wd').length;
   const fair=activeWorkers().filter(w=>inAvgPool(w, st, minDaysFor(wdN))).map(w=>avgHours(st[w.id]));
   $('#mCount').textContent = wdN ? '평일 평균시간 CV '+(cv(fair)*100).toFixed(1)+'%' : '';
   const act=DB.workers.filter(w=>w.active).length;
@@ -5854,11 +5860,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.6.0"></script>
+<script src="firebase-config.js?v=9.6.1"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.6.0"></script>
+<script src="sync.js?v=9.6.1"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

@@ -148,3 +148,32 @@ test('CCTV 외 시간 분리: 밥교대·배식조·순찰 가중은 CCTV에서 
   assert.ok(sp[s.mealId].m > 0);
   s.messIds.forEach(id => assert.ok(sp[id].x > 0));
 });
+
+test('카운트 기준일: 근무시간·배정률은 기준일부터, 06:30·밥교대 순번은 전체 기록', () => {
+  const ws = roster(20, 'cf');
+  const db = freshDB({ workers: ws });
+  E.setDB(db);
+  for (const d of ['2026-11-26', '2026-11-27', '2026-11-30', '2026-12-01', '2026-12-02']) {
+    db.schedules[d] = E.generateDay(E.autoInputFor(d)); E.invalidateStats();
+  }
+  const all = E.buildStats('2026-12-03');
+  db.settings.countFrom = '2026-12-01'; E.invalidateStats();
+  const cut = E.buildStats('2026-12-03');
+  const sum = (st, f) => Object.values(st).reduce((a, r) => a + f(r), 0);
+  assert.ok(sum(cut, r => r.hours) < sum(all, r => r.hours));
+  assert.ok(sum(cut, r => r.denom) < sum(all, r => r.denom));
+  assert.equal(sum(cut, r => r.nightNum), 8);                 // 12/1·12/2 두 장 × 4번초
+  assert.equal(sum(cut, r => r.rotAllNum), sum(all, r => r.rotAllNum));   // 06:30 순번 유지
+  assert.equal(sum(cut, r => r.mealNum), sum(all, r => r.mealNum));       // 밥교대 순번 유지
+  assert.equal(sum(cut, r => r.patrolNum), sum(all, r => r.patrolNum));   // 순찰 순번 유지
+  // 월 보기는 그 달 기록 그대로
+  const nov = E.buildStats(null, '2026-11');
+  assert.ok(sum(nov, r => r.hours) > 0);
+});
+
+test('카운트 기준일 마이그레이션: 설정에 키가 없을 때만 2026-12-01', () => {
+  assert.equal(E.migrate({ workers: [], settings: { patrolBonus: 0.5 } }).settings.countFrom, '2026-12-01');
+  assert.equal(E.migrate({ workers: [], settings: { countFrom: '' } }).settings.countFrom, '');
+  assert.equal(E.migrate({ workers: [], settings: { countFrom: '2027-01-01' } }).settings.countFrom, '2027-01-01');
+  assert.equal(E.migrate({ workers: [] }).settings.countFrom, '');
+});

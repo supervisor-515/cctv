@@ -73,7 +73,7 @@ function schedNextMessIds(s){
   if(Array.isArray(s.nextMessIds) && s.nextMessIds.length) return s.nextMessIds;
   return s.nextXmessId ? [s.nextXmessId] : [];
 }
-const DEFAULT_SETTINGS = {patrolBonus:0.5, enable1430OnHoliday:false, navFixed:JSON.parse(JSON.stringify(DEFAULT_NAV_FIXED)), weights:{...DEFAULT_WEIGHTS}};
+const DEFAULT_SETTINGS = {patrolBonus:0.5, countFrom:'', enable1430OnHoliday:false, navFixed:JSON.parse(JSON.stringify(DEFAULT_NAV_FIXED)), weights:{...DEFAULT_WEIGHTS}};
 
 /* ---------- 상태 ---------- */
 let DB = {version:2, lastBackupAt:null, workers:[], schedules:{}, prebook:[], holidays:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS))};
@@ -92,6 +92,9 @@ function migrate(obj){
   if(obj.settings){
     out.settings = Object.assign({}, DEFAULT_SETTINGS, obj.settings);
     delete out.settings.v2;
+    // 카운트 기준일: 이 설정이 생기기 전 데이터는 2026-12-01부터 새로 센다(한 번만 — 이후엔 저장된 값을 따른다)
+    out.settings.countFrom = !('countFrom' in obj.settings) ? '2026-12-01'
+      : /^\d{4}-\d{2}-\d{2}$/.test(obj.settings.countFrom||'') ? obj.settings.countFrom : '';
     out.settings.weights = Object.assign({}, DEFAULT_WEIGHTS, obj.settings.weights||{});
     // 운항병 고정 슬롯: 유효한 주간 슬롯만 남기고, 없으면 기본값
     const nf = obj.settings.navFixed || {};
@@ -439,6 +442,8 @@ let _statsCache = new Map();
 /* validateSchedule도 달력 한 달치(매 셀)에서 반복 호출되므로 같은 방식으로 캐시한다.
    전날 표·사전등록·근무자 이름에도 의존하지만, DB 변경 시점(save)에 전체 무효화하므로 안전하다. */
 let _validCache = new Map();
+/* 카운트 기준일 — 누적 비교(근무시간·배정률)를 이 날짜부터 센다. '' 이면 전체 기록 */
+function countFromDate(){ return (DB.settings && DB.settings.countFrom) || ''; }
 function invalidateStats(){ _statsCache.clear(); _validCache.clear(); if(typeof _scoreCache!=='undefined') _scoreCache.clear(); }
 /* ignoreReset: 카운트 화면 표시용 — 신병→역할 전환(countResetAt) 이전 기록도 포함해 센다.
    type: 'wd'(평일 표만) · 'we'(주말·휴일 표만) · ''/null(전체) — 평일·주말·휴일 분리 집계 */
@@ -466,6 +471,7 @@ function buildStats(uptoDate, month, ignoreReset, type){
    - 기존 누적시간(baseHours)은 평일/주말 분리와 맞지 않아 제외(0 시작) */
 function _computeStats(uptoDate, month, ignoreReset, type){
   // month: 'YYYY-MM'(그 달) 또는 {from,to}(기간, 양끝 포함) — 기간이어도 계산 규칙은 같고 표 범위만 달라진다
+  const countFrom = !month ? countFromDate() : '';
   const inScope = !month ? ()=>true : typeof month==='object' ? d=> d>=month.from && d<=month.to : d=> d.slice(0,7)===month;
   const dates = Object.keys(DB.schedules).filter(d=> !DB.schedules[d].v2 && (!uptoDate || d<uptoDate) && inScope(d)
     && (!type || dayType(d, DB.schedules[d].workHoliday)===type)).sort();
@@ -509,13 +515,16 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     const mess = schedMessIds(s);
     // 카운트 초기화(countResetAt): 그 날짜 이전 기록은 분모·분자·누적시간·밥교대 분모/횟수를 모두 0 취급
     // (06:30 순번·배식조 순번·마지막 수행일은 구분과 무관한 순번이라 유지).
-    const okReset = {};   // wid -> 이 날짜가 초기화 기준일 이후인가
-    const addH = (id, x)=>{ if(!okReset[id]) return; st[id].hours += x; if(isWknd) st[id].wkndHours += x; };
-    const addN = (id, x)=>{ if(okReset[id]) st[id].nonHours += x; };
+    // 카운트 기준일(settings.countFrom, 부대 전체): 근무시간·시간대·야간 배정률·당직/상황병 횟수만 그날부터 센다.
+    //   밥교대·순찰 순번은 개인 초기화만 따르고, 06:30·배식조 순번과 마지막 수행일은 계속 전체 기록. 월·기간 보기에는 적용하지 않는다.
+    const okReset = {}, okBase = {};   // wid -> 개인 초기화 이후인가 / 거기에 기준일 이후인가
+    const afterBase = ds >= countFrom;
+    const addH = (id, x)=>{ if(!okBase[id]) return; st[id].hours += x; if(isWknd) st[id].wkndHours += x; };
+    const addN = (id, x)=>{ if(okBase[id]) st[id].nonHours += x; };
     DB.workers.forEach(w=>{
       const r=st[w.id];
       const afterReset = ignoreReset || !w.countResetAt || ds>=w.countResetAt;
-      okReset[w.id] = afterReset;
+      okReset[w.id] = afterReset; okBase[w.id] = afterReset && afterBase;
       const present = presentOn(w, ds, s);
       const isMess = mess.includes(w.id);
       // 배식조 분모: 매일 2명 배식조 표(dailyMess)는 전 요일, 과거 표는 평일(또는 실제 주말 기록이 있는 날)에 집계
@@ -527,14 +536,16 @@ function _computeStats(uptoDate, month, ignoreReset, type){
       if(!present && !isMess) return;
       if(isMess){
         // 배식조 날: 근무일(denom)과 근무시간(2h/3h)에 산입하되 CCTV·야간·밥교대·순찰 분모에서는 제외
-        if(afterReset){ r.denom++; if(isWknd) r.wkndDen++; }
+        if(okBase[w.id]){ r.denom++; if(isWknd) r.wkndDen++; }
         return;
       }
       r.rotAllDen++;
-      if(afterReset){
+      if(okBase[w.id]){
         r.denom++; r.slotDen++;
         if(isWknd) r.wkndDen++;
         r.groupDen[g]++; r.nightDen++; r.nightGDen[ng]++;
+      }
+      if(afterReset){
         // 순찰 분모: 16:30/17:30 근무자가 아니어야 후보 → 근사적으로 가용일수
         const at1630 = s.assign && s.assign['16:30']===w.id;
         const at1730 = s.fixed && s.fixed['17:30']===w.id;
@@ -546,7 +557,7 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     // 분자 (초기화 기준일 이후만 집계 — addH도 okReset로 게이트되어 누적시간이 함께 잘림)
     DAY_SLOTS.forEach(slot=>{
       const id = s.assign && s.assign[slot];
-      if(id && st[id] && okReset[id]){
+      if(id && st[id] && okBase[id]){
         st[id].slotNum[slot]++; st[id].groupNum[g]++;
         st[id].slotGNum[g][slot]++;
         st[id].slotLast[slot]=ds;   // 날짜 오름차순 순회 → 마지막(최근) 배정일이 남음
@@ -557,7 +568,7 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     });
     NIGHT_BUNCHO.forEach(b=>{
       const id = s.night && s.night[b.id];
-      if(id && st[id] && okReset[id]){
+      if(id && st[id] && okBase[id]){
         st[id].nightNum++; st[id].nightGNum[ng]++; st[id].bunchoNum[b.id]++;
         addH(id, NIGHT_HOURS);
       }
@@ -588,8 +599,8 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     ['18:30','19:30','20:30','21:30','14:30','13:30'].forEach(k=>{ if(fx[k]&&st[fx[k]]) addH(fx[k], 1); });
     if(fx['17:30']&&st[fx['17:30']]){ addH(fx['17:30'], 1 + DB.settings.patrolBonus); addN(fx['17:30'], DB.settings.patrolBonus); }
     // 당직/상황병 카운트(표시용, 초기화 기준일 이후만)
-    if(s.dutyId&&st[s.dutyId]&&okReset[s.dutyId]) st[s.dutyId].dutyCnt++;
-    if(s.situationId&&st[s.situationId]&&okReset[s.situationId]) st[s.situationId].sitCnt++;
+    if(s.dutyId&&st[s.dutyId]&&okBase[s.dutyId]) st[s.dutyId].dutyCnt++;
+    if(s.situationId&&st[s.situationId]&&okBase[s.situationId]) st[s.situationId].sitCnt++;
   }
   return st;
 }
@@ -2564,7 +2575,7 @@ function scoreSchedule(s){
   });
   // 공정성 — 평소 많이 선 사람의 추가 배정 · 오늘 근무시간 편차 · 시간대 배정률이 높은 인원 배정
   const ty=dayType(ds, s.workHoliday), st=buildStats(ds, null, false, ty), h=schedHoursByWorker(s);
-  const nPrev=Object.keys(DB.schedules).filter(d=> d<ds && !DB.schedules[d].v2 && dayType(d, DB.schedules[d].workHoliday)===ty).length;
+  const nPrev=Object.keys(DB.schedules).filter(d=> d<ds && d>=countFromDate() && !DB.schedules[d].v2 && dayType(d, DB.schedules[d].workHoliday)===ty).length;
   const minD=Math.max(1, Math.min(7, Math.ceil(nPrev*0.25)));
   const roleIds=new Set([s.dutyId, s.situationId, s.prevDutyId, s.prevSituationId, s.mealId, ...schedMessIds(s)].filter(Boolean));
   const pool=activeWorkers().filter(w=> !roleIds.has(w.id) && presentOn(w, ds, s) && !isRecruit(w) && !isNavigator(w) && st[w.id] && st[w.id].denom>=minD);
@@ -2818,7 +2829,7 @@ if(typeof module!=='undefined' && module.exports){
     W, nameOf, isRecruit, isNavigator, isVeteran, activeNavigator, navFixedDaySlots, navNightBalance,
     activeWorkers, inInactive, presentOn, scheduleRefCount,
     // 통계
-    buildStats, invalidateStats, slotHours, schedHoursByWorker, schedHoursSplit, SCORE_CATS, scoreGrade, scoreSchedule, scoreScheduleCached, dischargeDate, serviceProgress, rate, avgHours, stdev, cv, gini, shrunkRate, scaledCnt,
+    buildStats, invalidateStats, slotHours, schedHoursByWorker, schedHoursSplit, countFromDate, SCORE_CATS, scoreGrade, scoreSchedule, scoreScheduleCached, dischargeDate, serviceProgress, rate, avgHours, stdev, cv, gini, shrunkRate, scaledCnt,
     // 배정
     generateDay, nightPool, mealForecast, messGroup, V2_ROLE_KEYS, v2DaySitSlot, v2GateHours, pHoursMap, GATE_HOURS, GATE_HOURS_FRI,
     autoInputFor, assignMeal, mealCandidates, dayCandidates, nightCandidates, patrolCandidates, score, scoreParts, messRank, nextPrebookOff,

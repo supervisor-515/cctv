@@ -1761,8 +1761,9 @@ function generateDay(input){
 }
 
 /* ---------- 실시간 재검증 ---------- */
-/* 저장된 s.warnings 대신 현재 배정 상태로 새로 계산 */
-function validateSchedule(s){
+/* 저장된 s.warnings 대신 현재 배정 상태로 새로 계산.
+   nb(선택) = {prev, prev2} — 편집 중 저장 시 함께 바뀔 전날·그저께 표(linkedRoleChanges)로 날짜 연계를 대신 본다 */
+function validateSchedule(s, nb){
   if(s.v2) return [];   // 무효화된 과거 v2 표는 열람용으로만 보존(검증·경고 무시)
   const out=[];
   const push=m=>{ if(m && !out.includes(m)) out.push(m); };  // 중복 제거
@@ -1786,14 +1787,14 @@ function validateSchedule(s){
   });
 
   // 2) 날짜 경계 연속: 전날 05:30(4번초) == 당일 06:30 (무효 v2 표는 무시)
-  const prev=prevV1Sched(s.date);
+  const prev = nb && nb.prev!==undefined ? nb.prev : prevV1Sched(s.date);
   const prevNight=new Set(prev && prev.night ? Object.values(prev.night).filter(Boolean) : []);
   if(prev){
     const prev0530 = prev.night && prev.night[4];
     if(prev0530 && assign['06:30']===prev0530)
       push(nameOf(prev0530)+' 날짜경계 연속근무: 전날 05:30 → 당일 06:30');
     // 3) 전날 야간자가 당일 야간 번초에 배정 (2연속). 그저께도 야간이면 3연속으로 경고 강화.
-    const prev2=prev2V1Sched(s.date);
+    const prev2 = nb && nb.prev2!==undefined ? nb.prev2 : prev2V1Sched(s.date);
     const prev2Night=new Set(prev2?Object.values(prev2.night||{}).filter(Boolean):[]);
     NIGHT_BUNCHO.forEach(b=>{ const id=night[b.id]; if(id && prevNight.has(id)){
       if(prev2Night.has(id)) push(nameOf(id)+' 야간 3일 연속(그저께·어제·오늘 '+b.id+'번초) — 인원 부족 불가피');
@@ -1835,6 +1836,60 @@ function validateSchedule(s){
   const nightCnt={};
   NIGHT_BUNCHO.forEach(b=>{ const id=night[b.id]; if(id) nightCnt[id]=(nightCnt[id]||0)+1; });
   Object.keys(nightCnt).forEach(id=>{ if(nightCnt[id]>=2) push(nameOf(id)+' 같은 날 야간 번초 '+nightCnt[id]+'개 배정 (이중 야간 금지)'); });
+
+  // 4-3) 역할 열외 — 엔진 후보에서 빠지는 역할자가 그 영역에 들어간 경우 (직접 편집·역할 교체 후 남은 칸)
+  //   주간·17:00 순찰: 당일·전날 당직/상황병(근무취침), 당일 밥교대 / 야간: 당일·전날·다음날 당직/상황병, 다음날 밥교대
+  //   (당일 밥교대의 야간은 후보 부족 시 폴백 투입이라 제외 — 아래 5)에서 따로 본다)
+  const roleOf = pairs => id => pairs.filter(([x])=>x===id).map(([,l])=>l).join('·');
+  const dayRole = roleOf([[s.dutyId,'당직'],[s.situationId,'상황병'],[s.prevDutyId,'전날 당직'],[s.prevSituationId,'전날 상황병'],[s.mealId,'밥교대']].filter(([x])=>x));
+  const nightRole = roleOf([[s.dutyId,'당직'],[s.situationId,'상황병'],[s.prevDutyId,'전날 당직'],[s.prevSituationId,'전날 상황병'],
+    [s.nextDutyId,'다음날 당직'],[s.nextSituationId,'다음날 상황병'],[s.nextMealId,'다음날 밥교대']].filter(([x])=>x));
+  DAY_SLOTS.forEach(sl=>{
+    const id=assign[sl]||fixed[sl]; if(!id || dEx.has(id)) return;
+    if(fixed[sl] && !assign[sl] && (sl==='13:30'||sl==='14:30') && id===s.situationId) return;   // 당일 상황병 고정칸
+    const r=dayRole(id); if(r) push(r+'('+nameOf(id)+') 역할 열외인데 '+sl+' 배정됨');
+  });
+  if(s.patrolExtra && !dEx.has(s.patrolExtra)){ const r=dayRole(s.patrolExtra); if(r) push(r+'('+nameOf(s.patrolExtra)+') 역할 열외인데 17:00 순찰 배정됨'); }
+  NIGHT_BUNCHO.forEach(b=>{ const id=night[b.id]; if(!id || nEx.has(id)) return;
+    const r=nightRole(id); if(r) push(r+'('+nameOf(id)+') 역할 열외인데 '+b.id+'번초 배정됨'); });
+
+  // 4-4) 역할 고정칸이 지정된 역할자와 다른 경우 (칸만 따로 바꿨거나 역할만 바꾼 경우)
+  [['18:30',s.nextSituationId,'다음날 상황병'],['19:30',s.nextDutyId,'다음날 당직'],['20:30',s.prevSituationId,'전날 상황병'],['21:30',s.prevDutyId,'전날 당직']]
+    .forEach(([sl,id,lab])=>{ if(id && fixed[sl]!==id) push(sl+' '+(fixed[sl]?'근무자('+nameOf(fixed[sl])+')가':'칸이 비어')+' '+lab+'('+nameOf(id)+')와 다름'); });
+  // 17:30은 다음날 밥교대가 오늘 외출이면 다른 사람이 서는 게 규칙
+  if(s.nextMealId && fixed['17:30']!==s.nextMealId && !outIds.includes(s.nextMealId))
+    push('17:30 '+(fixed['17:30']?'근무자('+nameOf(fixed['17:30'])+')가':'칸이 비어')+' 다음날 밥교대('+nameOf(s.nextMealId)+')와 다름');
+  { const sitSl = fixed['13:30'] && !assign['13:30'] ? '13:30' : fixed['14:30'] && !assign['14:30'] ? '14:30' : null;
+    if(sitSl && s.situationId && fixed[sitSl]!==s.situationId)
+      push(sitSl+' 상황병 고정칸 근무자('+nameOf(fixed[sitSl])+')가 상황병('+nameOf(s.situationId)+')과 다름'); }
+
+  // 4-5) 역할 지정 자체의 문제 — 한 사람이 겹치면 안 되는 역할을 둘 이상 맡음, 운항병 역할 지정
+  //   (전날 역할 + 다음날 역할은 허용, 다음날 역할끼리·다음날 밥교대는 아래 6)에서, 전날 역할끼리는 20:30·21:30 인접으로 잡힘)
+  { const R=[[s.dutyId,'당직','t'],[s.situationId,'상황병','t'],[s.prevDutyId,'전날 당직','p'],[s.prevSituationId,'전날 상황병','p'],
+             [s.nextDutyId,'다음날 당직','n'],[s.nextSituationId,'다음날 상황병','n'],[s.mealId,'밥교대','m']].filter(r=>r[0]);
+    const ok=(a,b)=>{ const g=[a,b].sort().join(''); return g==='np' || g==='nn' || g==='pp' || g==='mn'; };
+    const dup=new Map();
+    R.forEach((a,i)=> R.slice(i+1).forEach(b=>{ if(a[0]===b[0] && !ok(a[2],b[2])){
+      const l=dup.get(a[0])||new Set(); l.add(a[1]); l.add(b[1]); dup.set(a[0], l); } }));
+    dup.forEach((l,id)=> push('역할 중복('+nameOf(id)+'): '+[...l].join('·'))); }
+  [[s.dutyId,'당직'],[s.situationId,'상황병'],[s.nextDutyId,'다음날 당직'],[s.nextSituationId,'다음날 상황병']].forEach(([id,lab])=>{
+    if(id && W(id) && isNavigator(W(id))) push('운항병('+nameOf(id)+')이 '+lab+'으로 지정됨 — 운항병은 당직·상황병 제외'); });
+
+  // 4-6) 전날 표와 역할 연계 불일치 — 전날의 '다음날 당직·상황병·밥교대'가 오늘 역할, 전날 당직·상황병이 오늘 20:30·21:30
+  if(prev){
+    const mm=(a,b,txt)=>{ if((a||null)!==(b||null)) push(txt(a?nameOf(a):'없음', b?nameOf(b):'없음')); };
+    mm(prev.nextDutyId, s.dutyId, (a,b)=>'전날 표의 다음날 당직('+a+')과 당일 당직('+b+') 불일치');
+    mm(prev.nextSituationId, s.situationId, (a,b)=>'전날 표의 다음날 상황병('+a+')과 당일 상황병('+b+') 불일치');
+    mm(prev.dutyId, s.prevDutyId, (a,b)=>'전날 당직('+a+')과 이 표의 전날 당직(21:30 '+b+') 불일치');
+    mm(prev.situationId, s.prevSituationId, (a,b)=>'전날 상황병('+a+')과 이 표의 전날 상황병(20:30 '+b+') 불일치');
+    // 전날 다음날 밥교대가 없으면(후보 없음) 오늘 자동 선발이 규칙 — 전날에 지정된 사람이 있을 때만 본다
+    if(prev.nextMealId) mm(prev.nextMealId, s.mealId, (a,b)=>'전날 표의 다음날 밥교대('+a+')와 당일 밥교대('+b+') 불일치');
+  }
+
+  // 4-7) 비활성 기간(전출·장기 이탈 등) 인원이 배정된 경우 — 표를 만든 뒤에 기간을 등록한 경우
+  { const ids=new Set([...DAY_SLOTS.map(sl=>assign[sl]||fixed[sl]), ...EVENING.map(sl=>fixed[sl]), ...Object.values(night), s.patrolExtra,
+      s.dutyId, s.situationId, s.mealId, ...messIds].filter(Boolean));
+    ids.forEach(id=>{ const w=W(id); if(w && inInactive(w, s.date)) push(nameOf(id)+' 비활성 기간인데 배정됨'); }); }
 
   // 5) 당일 밥교대는 기본적으로 야간 제외 — 야간 후보 부족 폴백으로만 투입되므로 별도 경고 없음.
   //    단, 야간열외(다음날 당직/상황병 등) 대상인데 야간에 들어가 있으면 경고.
@@ -1920,39 +1975,70 @@ function validateSchedule(s){
 /* 사전등록 항목 p와 생성된 표 s의 충돌 목록.
    소급 적용이 안 되는 사전등록(나중에 등록한 휴가 등)을 달력 ⚠로 드러내기 위한 점검. */
 /* ============================================================
-   이미 만든 근무표의 밥교대만 바꿀 때 — 전체 재생성 대신 최소 수정
+   이미 만든 근무표의 역할(밥교대·당직·상황병)만 바꿀 때 — 전체 재생성 대신 최소 수정
    kind: 'nextMeal'(다음날 밥교대 = 오늘 17:30) | 'meal'(당일 밥교대)
-   1) 새 밥교대자가 규칙상 설 수 없게 된 칸만 비운다
+         'duty'(당일 당직) | 'sit'(당일 상황병 = 평일 14:30, 금 13:30 고정)
+         'nextDuty'(다음날 당직 = 오늘 19:30) | 'nextSit'(다음날 상황병 = 오늘 18:30)
+         'prevDuty'(전날 당직 = 오늘 21:30) | 'prevSit'(전날 상황병 = 오늘 20:30)
+   1) 역할 고정칸을 새 사람으로 바꾸고, 새 역할자가 규칙상 설 수 없게 된 칸만 비운다
       - 다음날 밥교대: 오늘 야간 번초(야간 후보 제외), 16:30(17:30과 인접), 17:00 순찰
       - 당일 밥교대: 주간 칸(주간 후보 제외), 야간 번초(원래 부족할 때만 폴백), 17:00 순찰
+      - 당일·전날 당직/상황병: 주간 칸(상황병 고정칸 제외), 야간 번초, 17:00 순찰
+      - 다음날 당직/상황병: 오늘 야간 번초
    2) 빈 칸은 엔진 후보 조건 + 검증에서 새 문제가 생기지 않는 사람으로 채운다
       (오늘 근무 적은 사람 → 평균 근무시간 낮은 사람). 없으면 한 번 맞교환한다.
    3) 그래도 못 채우면 비워 두고 unresolved로 알린다. 다른 칸은 건드리지 않는다.
+   nb(선택) = {prev, prev2, after:[다음날 표, 이틀 뒤 표]} — 검증에 쓸 앞뒤 표(앞뒤 표를 함께 고칠 때 아직 저장 전인 표).
+     채운 사람이 다음날·이틀 뒤 표에 새 문제(야간 연속, 전날 야간자 아침 등)를 만들지 않는지도 본다
+   반환 {sched, changes, unresolved, fixedChanges:[{key, from, to}]} — fixedChanges는 역할 고정칸 교체
    ============================================================ */
-function repairRoleChange(sched, kind, newId){
+/* 당일 상황병 고정칸 — 평일(월·화·목·금, 금은 13:30) 또는 휴무일+설정 ON일 때만. 없으면 null */
+function sitFixSlotOf(ds, workHoliday){
+  const wd = dow(ds), weekdaySit = (wd===1||wd===2||wd===4||wd===5);
+  const allow = workHoliday ? DB.settings.enable1430OnHoliday : weekdaySit;
+  if(!allow) return null;
+  return (wd===5 && !workHoliday) ? '13:30' : '14:30';
+}
+const ROLE_FIX_SLOT = {nextMeal:'17:30', nextSit:'18:30', nextDuty:'19:30', prevSit:'20:30', prevDuty:'21:30'};
+const ROLE_FIELD = {nextMeal:'nextMealId', meal:'mealId', duty:'dutyId', sit:'situationId',
+                    nextDuty:'nextDutyId', nextSit:'nextSituationId', prevDuty:'prevDutyId', prevSit:'prevSituationId'};
+function repairRoleChange(sched, kind, newId, nb){
   const t = JSON.parse(JSON.stringify(sched));
   t.assign=t.assign||{}; t.fixed=t.fixed||{}; t.night=t.night||{};
   const ds = t.date;
   newId = newId || null;
-  if(kind==='nextMeal'){
-    t.nextMealId=newId; t.nextMealAuto=false;
-    if(newId) t.fixed['17:30']=newId; else delete t.fixed['17:30'];
-  }else{
-    t.mealId=newId;
+  const fixedChanges=[], vacate=[];
+  t[ROLE_FIELD[kind]] = newId;
+  if(kind==='nextMeal') t.nextMealAuto=false;
+  if(ROLE_FIX_SLOT[kind]){
+    const sl=ROLE_FIX_SLOT[kind], was=t.fixed[sl]||null;
+    if(newId) t.fixed[sl]=newId; else delete t.fixed[sl];
+    if(was!==newId) fixedChanges.push({key:'E:'+sl, from:was, to:newId});
+  }
+  if(kind==='sit'){
+    // 이미 고정칸이 있으면 그 칸, 없으면(만들 때 상황병 미지정) 규칙상 고정칸을 새로 잡는다
+    const sl = ['13:30','14:30'].find(x=> t.fixed[x] && !t.assign[x]) || sitFixSlotOf(ds, t.workHoliday);
+    if(sl){
+      const was = t.fixed[sl] || t.assign[sl] || null;
+      delete t.assign[sl];
+      if(newId){ t.fixed[sl]=newId; if(was!==newId) fixedChanges.push({key:'D:'+sl, from:was, to:newId}); }
+      else { delete t.fixed[sl]; if(was) vacate.push('D:'+sl); }   // 상황병 해제 → 일반 칸으로 다시 채운다
+    }
   }
   // 칸 키: 'D:hh:mm' 주간, 'N:b' 번초, 'P' 17:00 순찰
   const get = k => k==='P' ? (t.patrolExtra||null) : k[0]==='D' ? (t.assign[k.slice(2)]||null) : (t.night[k.slice(2)]||null);
   const set = (k,v) => { if(k==='P') t.patrolExtra=v||null;
     else if(k[0]==='D'){ if(v) t.assign[k.slice(2)]=v; else delete t.assign[k.slice(2)]; }
     else { if(v) t.night[k.slice(2)]=v; else delete t.night[k.slice(2)]; } };
-  const vacate=[];
   if(newId){
+    const nextOnly = kind==='nextDuty' || kind==='nextSit';   // 오늘 야간만 빠진다(주간·순찰은 그대로)
     NIGHT_BUNCHO.forEach(b=>{ if(t.night[b.id]===newId) vacate.push('N:'+b.id); });
-    if(t.patrolExtra===newId) vacate.push('P');
+    if(!nextOnly && t.patrolExtra===newId) vacate.push('P');
     if(kind==='nextMeal'){ if(t.assign['16:30']===newId) vacate.push('D:16:30'); }
-    else DAY_SLOTS.forEach(sl=>{ if(t.assign[sl]===newId) vacate.push('D:'+sl); });
+    else if(!nextOnly) DAY_SLOTS.forEach(sl=>{ if(t.assign[sl]===newId) vacate.push('D:'+sl); });
   }
   const before = {}; vacate.forEach(k=>{ before[k]=get(k); set(k,null); });
+  if(kind==='sit' && !newId && vacate[0] && vacate[0][0]==='D') before[vacate[0]]=sched.situationId||null;   // 해제된 상황병 고정칸
 
   const ctx = { date:ds, workHoliday:!!t.workHoliday, dutyId:t.dutyId||null, situationId:t.situationId||null,
     nextDutyId:t.nextDutyId||null, nextSituationId:t.nextSituationId||null, nextMealId:t.nextMealId||null,
@@ -1967,8 +2053,19 @@ function repairRoleChange(sched, kind, newId){
     return nightIds.has(wid) && !slotExcluded(ctx, wid, 'N'+k.slice(2));
   };
   // 허용 기준: 비워 둔 상태(t0)에 없던 문제를 새로 만들지 않을 것 (관리자가 고른 사람 자체의 문제는 그대로 둔다)
-  const allowed = new Set(validateSchedule(t));
-  const clean = () => validateSchedule(t).every(m=> allowed.has(m));
+  //   이 표 + 다음날·이틀 뒤 표(전날·그저께 야간을 보므로)까지 함께 본다
+  const v1 = x => x && !x.v2 ? x : null;
+  const pv = nb && nb.prev!==undefined ? nb.prev : prevV1Sched(ds);
+  const pv2 = nb && nb.prev2!==undefined ? nb.prev2 : prev2V1Sched(ds);
+  const after = nb && nb.after ? nb.after : [v1(DB.schedules[addDays(ds,1)]), v1(DB.schedules[addDays(ds,2)])];
+  const issues = () => {
+    const r = validateSchedule(t, {prev:pv, prev2:pv2});
+    if(after[0]) validateSchedule(after[0], {prev:t, prev2:pv}).forEach(m=> r.push('+1 '+m));
+    if(after[1]) validateSchedule(after[1], {prev:after[0], prev2:t}).forEach(m=> r.push('+2 '+m));
+    return r;
+  };
+  const allowed = new Set(issues());
+  const clean = () => issues().every(m=> allowed.has(m));
   // 채우기 순서: 오늘 근무 적은 사람 → 평균 근무시간 낮은 사람 → 목록 순서
   const stats = buildStats(ds, null, false, dayType(ds, t.workHoliday));
   const todayCnt = wid => { let n=0; DAY_SLOTS.forEach(sl=>{ if(t.assign[sl]===wid||t.fixed[sl]===wid) n++; });
@@ -1999,15 +2096,80 @@ function repairRoleChange(sched, kind, newId){
     if(kind==='meal' && k[0]==='N'){ set(k, before[k]); unresolved.push({key:k, kept:before[k]}); }
     else unresolved.push({key:k, kept:null});
   });
-  return {sched:t, changes, unresolved};
+  return {sched:t, changes, unresolved, fixedChanges};
 }
 /* 칸 키를 사람이 읽는 이름으로 */
-function repairKeyLabel(k){ return k==='P' ? '17:00 순찰' : k[0]==='D' ? k.slice(2) : k.slice(2)+'번초'; }
+function repairKeyLabel(k){ return k==='P' ? '17:00 순찰' : (k[0]==='D'||k[0]==='E') ? k.slice(2) : k.slice(2)+'번초'; }
+
+/* ============================================================
+   역할 변경을 앞뒤 표에 잇기 — 편집 전(orig)·후(s) 표를 비교해 바뀐 당직·상황병·밥교대 지정을
+   이미 만들어진 앞뒤 표에 반영한다. 같은 사람이 여러 표에 나뉘어 적혀 있기 때문이다:
+     D일 당직  = D-1 표의 '다음날 당직'(19:30) = D+1 표의 '전날 당직'(21:30)
+     D일 상황병 = D-1 표의 '다음날 상황병'(18:30) = D+1 표의 '전날 상황병'(20:30)
+     D일 밥교대 = D-1 표의 '다음날 밥교대'(17:30)
+   앞뒤 표가 원래 지정(편집 전 값)을 그대로 따르고 있을 때만 바꾼다 — 따로 고친 표는 점검 목록에 불일치로 남긴다.
+   각 표는 repairRoleChange로 고쳐 새 역할자가 설 수 없게 된 칸만 다른 사람으로 채운다.
+   minDate(선택) = 이 날짜 이전 표는 바꾸지 않는다(이미 지난 근무 기록) — 건너뛴 날짜는 반환 배열의 skipped에 담는다
+   반환 [{date, sched, ops:[{kind, from, to}], changes, unresolved, fixedChanges}] (날짜순, 바뀐 표만) + .skipped
+   ============================================================ */
+const ROLE_LINKS = {
+  dutyId:          [[-1,'nextDuty'], [1,'prevDuty']],
+  situationId:     [[-1,'nextSit'],  [1,'prevSit']],
+  nextDutyId:      [[1,'duty'], [2,'prevDuty']],
+  nextSituationId: [[1,'sit'],  [2,'prevSit']],
+  prevDutyId:      [[-1,'duty'], [-2,'nextDuty']],
+  prevSituationId: [[-1,'sit'],  [-2,'nextSit']],
+  mealId:          [[-1,'nextMeal']],
+  nextMealId:      [[1,'meal']],
+};
+// 이틀 뒤 당직/상황병(고정칸 없음 — 다음날 밥교대·배식조 후보 제외와 외출 점검에만 쓰는 기록)
+const ROLE_LINKS_NEXT2 = { dutyId:[-2,'next2DutyId'], situationId:[-2,'next2SituationId'], nextDutyId:[-1,'next2DutyId'], nextSituationId:[-1,'next2SituationId'] };
+function linkedRoleChanges(orig, s, minDate){
+  const D = s.date, ops = {}, skipped = new Set();   // date -> [{kind, from, to}]
+  Object.keys(ROLE_LINKS).forEach(f=>{
+    const from = orig[f]||null, to = s[f]||null;
+    if(from===to) return;
+    ROLE_LINKS[f].forEach(([off, kind])=>{ const d=addDays(D, off); (ops[d]=ops[d]||[]).push({kind, from, to}); });
+  });
+  const work = {}, out = [];
+  Object.keys(ops).sort().forEach(d=>{
+    const n = DB.schedules[d]; if(!n || n.v2) return;
+    if(minDate && d<minDate){ if(ops[d].some(op=>(n[ROLE_FIELD[op.kind]]||null)===op.from)) skipped.add(d); return; }
+    // 앞뒤 표: 편집 중인 표 또는 이번에 함께 바뀌는(먼저 고친) 표를 기준으로 검증한다
+    const at = off => { const x=addDays(d,off); if(x===D) return s; if(work[x]) return work[x]; const y=DB.schedules[x]; return y && !y.v2 ? y : null; };
+    const nb = {prev:at(-1), prev2:at(-2), after:[at(1), at(2)]};
+    let cur = n; const done=[], changes=[], unresolved=[], fixedChanges=[];
+    ops[d].forEach(op=>{
+      if((cur[ROLE_FIELD[op.kind]]||null) !== op.from) return;   // 원래 지정을 따르지 않는 표는 건드리지 않는다
+      const r = repairRoleChange(cur, op.kind, op.to, nb);
+      cur = r.sched; done.push(op);
+      changes.push(...r.changes); unresolved.push(...r.unresolved); fixedChanges.push(...r.fixedChanges);
+    });
+    if(cur===n) return;
+    work[d] = cur;
+    out.push({date:d, sched:cur, ops:done, changes, unresolved, fixedChanges});
+  });
+  // 이틀 뒤 당직/상황병 기록 — 칸은 바뀌지 않고 기록만 맞춘다
+  Object.keys(ROLE_LINKS_NEXT2).forEach(f=>{
+    const [off, field] = ROLE_LINKS_NEXT2[f], from = orig[f]||null, to = s[f]||null, d = addDays(D, off);
+    if(from===to || (minDate && d<minDate)) return;
+    let cur = work[d];
+    if(!cur){
+      const n = DB.schedules[d]; if(!n || n.v2 || (n[field]||null)!==from) return;
+      cur = work[d] = JSON.parse(JSON.stringify(n));
+      out.push({date:d, sched:cur, ops:[], changes:[], unresolved:[], fixedChanges:[]});
+    }
+    if((cur[field]||null)===from) cur[field] = to;
+  });
+  out.sort((a,b)=> a.date<b.date?-1:1);
+  out.skipped = [...skipped].sort();
+  return out;
+}
 
 /* 근무표 편집용 칸 키 — 'D:hh:mm' 주간, 'P' 17:00 순찰, 'E:hh:mm' 저녁 고정, 'N:b' 번초,
    'duty'·'sit'·'mess0'·'mess1'·'nextMess0'·'nextMess1' 역할 지정. (밥교대는 repairRoleChange로 변경) */
 const SCHED_KEYS = [...DAY_SLOTS.map(sl=>'D:'+sl), 'P', ...EVENING.map(sl=>'E:'+sl),
-                    ...NIGHT_BUNCHO.map(b=>'N:'+b.id), 'duty', 'sit', 'meal', 'nextMeal', 'xmess', 'nextXmess'];
+                    ...NIGHT_BUNCHO.map(b=>'N:'+b.id), 'duty', 'sit', 'nextDuty', 'nextSit', 'meal', 'nextMeal', 'xmess', 'nextXmess'];
 /* 배식조(mess0·1 / nextMess0·1) 및 열람용 과거(v2) 표의 위병조장 역할 키 — gateA·B·H (gateC는 예전 표 호환) */
 const V2_ROLE_KEYS = ['gateA','gateB','gateC','gateH','mess0','mess1','nextGateA','nextGateB','nextGateC','nextGateH','nextMess0','nextMess1'];
 V2_ROLE_KEYS.forEach(k=>SCHED_KEYS.push(k));
@@ -2022,6 +2184,8 @@ function schedKeyGet(s, k){
   if(k==='P') return s.patrolExtra||null;
   if(k==='duty') return s.dutyId||null;
   if(k==='sit') return s.situationId||null;
+  if(k==='nextDuty') return s.nextDutyId||null;
+  if(k==='nextSit') return s.nextSituationId||null;
   if(k==='daySit') return s.daySitId||null;
   if(k==='meal') return s.mealId||null;
   if(k==='nextMeal') return s.nextMealId||null;
@@ -2051,6 +2215,8 @@ function schedKeySet(s, k, id, orig){
   if(k==='P'){ s.patrolExtra=id; return s; }
   if(k==='duty'){ s.dutyId=id; return s; }
   if(k==='sit'){ s.situationId=id; return s; }
+  // 다음날 당직·상황병은 지정과 고정칸(19:30·18:30)을 같이 바꾼다 (편집 화면은 repairRoleChange로 연동 칸까지 고친다)
+  if(k==='nextDuty'||k==='nextSit'){ s[ROLE_FIELD[k]]=id; put(s.fixed, ROLE_FIX_SLOT[k]); return s; }
   if(k==='daySit'){ s.daySitId=id; return s; }
   // 과거 추가배식조: 사람만 바꾼다(열외는 xmessId/nextXmessId에서 계산되므로 따로 고칠 것 없음)
   if(k==='xmess'){ s.xmessId=id; return s; }
@@ -2228,6 +2394,8 @@ function explainAssignment(s, key, opt){
   // ----- 규칙으로 정해지는 자리 -----
   if(key==='duty') return rule('당직','당직은 자동 편성되지 않습니다. [근무표 생성]에서 지정한 당직 예약 또는 전날 표의 ‘다음날 당직’입니다.');
   if(key==='sit') return rule('상황병','상황병은 자동 편성되지 않습니다. [근무표 생성]에서 지정한 상황병 예약 또는 전날 표의 ‘다음날 상황’입니다.');
+  if(key==='nextDuty') return rule('다음날 당직','다음날 당직은 자동 편성되지 않습니다. [근무표 생성]에서 지정한 다음날 당직(당직 예약)이며, 오늘 19:30에 고정 근무하고 오늘 야간에서 빠집니다.');
+  if(key==='nextSit') return rule('다음날 상황병','다음날 상황병은 자동 편성되지 않습니다. [근무표 생성]에서 지정한 다음날 상황병(상황병 예약)이며, 오늘 18:30에 고정 근무하고 오늘 야간에서 빠집니다.');
   const EV={'18:30':'다음날 상황병 고정 근무(18:30)입니다.','19:30':'다음날 당직 고정 근무(19:30)입니다.',
             '20:30':'전날 상황병 고정 근무(20:30)입니다.','21:30':'전날 당직 고정 근무(21:30)입니다.'};
   if(key[0]==='E' && EV[key.slice(2)]) return rule(key.slice(2), EV[key.slice(2)], '역할 지정에 따른 고정 배정으로 순위 경쟁이 없습니다.');
@@ -2543,7 +2711,7 @@ function validateScheduleCached(s){
    표시용 — 배정에는 쓰지 않는다. 감점 항목 {cat, pt, text, sub, go}: go는 화면 바로가기({id} 그 사람 칸 · {key} 그 칸). */
 const SCORE_CATS = [{k:'rule',l:'규칙',max:40},{k:'fair',l:'공정성',max:30},{k:'rest',l:'휴식',max:20},{k:'rot',l:'순번',max:10}];
 function scoreGrade(v){ return v>=90?{l:'매우 좋음',c:'ok'} : v>=80?{l:'좋음',c:'duty'} : v>=65?{l:'보통',c:'warn'} : {l:'점검 필요',c:'err'}; }
-function scoreSchedule(s){
+function scoreSchedule(s, nb){
   if(!s || s.v2) return null;
   const ds=s.date, D=[], assign=s.assign||{}, fixed=s.fixed||{}, night=s.night||{};
   const r1=x=>Math.round(x*10)/10;
@@ -2554,7 +2722,7 @@ function scoreSchedule(s){
   const empty=[...DAY_SLOTS.filter(sl=>!(assign[sl]||fixed[sl])).map(sl=>({t:sl, key:'D:'+sl})),
                ...NIGHT_BUNCHO.filter(b=>!night[b.id]).map(b=>({t:b.id+'번초', key:'N:'+b.id}))];
   if(empty.length) add('rule', 8*empty.length, '미배정 '+empty.length+'칸', empty.map(e=>e.t).join(' · '), {key:empty[0].key});
-  validateSchedule(s).forEach(m=>{
+  validateSchedule(s, nb).forEach(m=>{
     if(/야간 3일 연속/.test(m)) add('rule',10,m,'야간 3연속',whoIn(m));
     else if(/야간 연속\(/.test(m)) add('rule',5,m,'야간 2연속',whoIn(m));
     else if(/이틀 연속 배정/.test(m)) add('rot',3,m,'배식조 이틀 연속',whoIn(m));
@@ -2823,7 +2991,7 @@ if(typeof module!=='undefined' && module.exports){
     generateDay, nightPool, mealForecast, messGroup, V2_ROLE_KEYS, v2DaySitSlot, v2GateHours, pHoursMap, GATE_HOURS, GATE_HOURS_FRI,
     autoInputFor, assignMeal, mealCandidates, dayCandidates, nightCandidates, patrolCandidates, score, scoreParts, messRank, nextPrebookOff,
     // 검증
-    validateSchedule, validateScheduleCached, prebookConflictsFor, repairRoleChange, repairKeyLabel,
+    validateSchedule, validateScheduleCached, prebookConflictsFor, repairRoleChange, repairKeyLabel, linkedRoleChanges, sitFixSlotOf,
     SCHED_KEYS, schedKeyGet, schedKeySet, explainAssignment, workHeatmap, dayWork, offByPrebook, isXmessDay, xmessRank, xmessCandidates, xmessEx,
     OFFICER_ROLES, normOfficers,
     realDateOf, personalKeys, keyTimes, personalItems, holderAt, cctvNeighbor, personalSnap, diffPersonal, ackPersonal, rollPersonal

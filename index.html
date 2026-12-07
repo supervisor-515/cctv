@@ -1058,6 +1058,7 @@ details.arch[open] summary{margin-bottom:8px}
   .datebar .seg button{padding:6px 9px}
   .roles3,.roles3.c5,.roles3.c6{grid-template-columns:repeat(2,minmax(0,1fr))}
   .roles3.c5>:last-child{grid-column:1/-1}
+  .roles3.rc6{grid-template-rows:repeat(3,auto);grid-auto-flow:column}   /* 폰: 왼쪽 당일 · 오른쪽 다음날 */
   .step{padding:13px}
   .matrix{border-spacing:3px;margin:-3px}
   .matrix th.rh{width:46px}
@@ -1134,7 +1135,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.6.1</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.7.1</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1675,7 +1676,7 @@ body.ro .no-ro{display:none!important}
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.6.1"></script>
+<script src="engine.js?v=9.7.1"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -3060,7 +3061,11 @@ function renderSchedTimeline(s, who, ed){
 }
 const EVENING_SHORT={'17:30':'다음날 밥교대','18:30':'내일 상황','19:30':'내일 당직','20:30':'전날 상황','21:30':'전날 당직'};
 const EVENING_LABEL={'17:30':['meal','다음날 밥교대'],'18:30':['sit','다음날 상황'],'19:30':['duty','다음날 당직'],'20:30':['sit','전날 상황'],'21:30':['duty','전날 당직']};
-const ROLE_CARDS=[['duty','당직','duty'],['sit','상황병','sit'],['meal','밥교대','meal'],['nextMeal','다음날 밥교대','meal']];
+const ROLE_CARDS=[['duty','당직','duty'],['sit','상황병','sit'],['meal','밥교대','meal'],['nextDuty','다음날 당직','duty'],['nextSit','다음날 상황병','sit'],['nextMeal','다음날 밥교대','meal']];
+/* 역할 교체 — 고른 사람에 맞춰 이 표의 연관 칸을 고치고(repairRoleChange) 저장 시 앞뒤 표도 함께 바꾼다(linkedRoleChanges) */
+const ROLE_EDIT_KEYS=['duty','sit','nextDuty','nextSit','meal','nextMeal'];
+const ROLE_EDIT_KR={duty:'당직', sit:'상황병', nextDuty:'다음날 당직', nextSit:'다음날 상황병', meal:'밥교대', nextMeal:'다음날 밥교대',
+  prevDuty:'전날 당직', prevSit:'전날 상황병'};
 const XMESS_CARDS=[['xmess','추가배식조','patrol'],['nextXmess','다음날 추가배식조','patrol']];
 const MESS_CARDS=[['mess0','배식조 1','patrol'],['mess1','배식조 2','patrol'],['nextMess0','다음날 배식1','patrol'],['nextMess1','다음날 배식2','patrol']];
 function isLegacyXmessSched(s){ return !!(s && !s.v2 && !s.dailyMess && !(s.messIds&&s.messIds.length) && !(s.nextMessIds&&s.nextMessIds.length) && (s.xmessId||s.nextXmessId)); }
@@ -3092,7 +3097,7 @@ function renderRoleCards(s, ed){
     wrap.appendChild(nx); return wrap;
   }
   const wrap=el('div');
-  wrap.appendChild(mk(ROLE_CARDS));
+  wrap.appendChild(mk(ROLE_CARDS)).classList.add('rc6');
   if(isLegacyXmessSched(s)){
     const nx=el('div','roles-next'); nx.appendChild(el('small',null,'추가배식조 (과거 기록)')); nx.appendChild(mk(XMESS_CARDS));
     wrap.appendChild(nx);
@@ -3155,13 +3160,20 @@ function vCommit(){
   const oldNx=schedNextMessIds(vDraft.orig), newNx=schedNextMessIds(vDraft.s);
   const sameSet=(a,b)=> a.length===b.length && a.every(x=>b.includes(x));
   const syncNext = ns && !ns.v2 && !sameSet(oldNx,newNx) && sameSet(schedMessIds(ns), oldNx);
-  const snap=snapshotDays(syncNext ? [vDraft.date, nds] : [vDraft.date], calMd(vDraft.date)+' 편집');
+  // 당직·상황병·밥교대를 바꿨으면 앞뒤 표의 연계 역할과 고정칸도 함께 바꾼다
+  const linked=vLinked();
+  const dates=[...new Set([vDraft.date, ...(syncNext?[nds]:[]), ...linked.map(L=>L.date)])];
+  const snap=snapshotDays(dates, calMd(vDraft.date)+' 편집');
   DB.schedules[vDraft.date]=vDraft.s;
-  if(syncNext) DB.schedules[nds]=Object.assign({}, ns, {messIds:newNx.slice(), dailyMess:true, xmessId:null});
+  linked.forEach(L=>{ DB.schedules[L.date]=L.sched; });
+  if(syncNext) DB.schedules[nds]=Object.assign({}, DB.schedules[nds], {messIds:newNx.slice(), dailyMess:true, xmessId:null});
   save();
   vDraft=null; vMode='view';
   refreshAll();
-  offerUndo(snap, syncNext ? '편집을 저장했습니다 (다음날 '+calMd(nds)+' 표의 배식조도 변경 — 점검 목록 확인)' : '편집을 저장했습니다');
+  const also=[];
+  { const sh=linked.filter(L=>L.ops.length); if(sh.length) also.push(sh.map(L=>calMd(L.date)).join('·')+' 표의 연계 역할'); }
+  if(syncNext) also.push('다음날 '+calMd(nds)+' 표의 배식조');
+  offerUndo(snap, also.length ? '편집을 저장했습니다 ('+also.join(', ')+'도 변경 — 점검 목록 확인)' : '편집을 저장했습니다');
 }
 /* 편집 중에 날짜를 옮기거나 다른 탭으로 나갈 때만 묻는다. 확인 = 저장, 취소 = 버리기 */
 /* 편집 중 이동 — 변경이 있으면 [저장하고 이동 / 변경 버리고 이동 / 계속 편집]을 물은 뒤 next()를 실행 */
@@ -3234,8 +3246,13 @@ function renderView(){
   const changed=vChangedKeys();
   const ed = editing ? {orig:vDraft.orig, changed, onPick:openEdPick} : null;
   if(editing) body.appendChild(el('div','edbanner','<b>근무표 편집</b><span>수정 대상 슬롯의 [변경]을 선택하십시오. 저장 전까지 데이터에 반영되지 않습니다.</span>'));
-  if(!s.v2){ const sc = editing ? renderLiveScore(s, vDraft.orig) : renderScoreCard(s); if(sc) body.appendChild(sc); }
-  const issues = editing ? validateSchedule(s) : validateScheduleCached(s);
+  // 역할을 바꿨으면 저장 시 앞뒤 표도 함께 바뀐다 — 미리 알리고, 점검은 바뀔 전날 표 기준으로 본다
+  const linked = editing ? vLinked(s) : [];
+  const nb = editing ? linkedNb(s, linked) : null;
+  { const sh=linked.filter(L=>L.ops.length);
+    if(sh.length) body.appendChild(el('div','hint','저장 시 함께 바뀌는 근무표: '+sh.map(L=>esc(mdw(L.date))+' ('+esc(L.ops.map(o=>ROLE_EDIT_KR[o.kind]).join('·'))+(L.unresolved.length?' · 공석 '+L.unresolved.length:'')+')').join(', '))); }
+  if(!s.v2){ const sc = editing ? renderLiveScore(s, vDraft.orig, nb) : renderScoreCard(s); if(sc) body.appendChild(sc); }
+  const issues = editing ? validateSchedule(s, nb) : validateScheduleCached(s);
   if(!s.v2) renderStatusLine(body, s, issues, editing);
   body.appendChild(renderRoleCards(s, ed));
   if(!editing && document.body.classList.contains('ro')){
@@ -3262,7 +3279,7 @@ function renderView(){
   det.appendChild(el('summary',null,'배정 상세 · 근무표 관리'));
   det.appendChild(el('p','smallnote','편성 등급: tier '+s.tier+' ('+esc(TIER_KR[s.tier]||'')+') — 등급 숫자가 높을수록 제약조건을 완화하여 편성된 근무표입니다.'));
   det.appendChild(el('p','smallnote', s.v2 ? '열람용으로 보관된 과거(v2) 근무표입니다. 같은 날짜로 새로 생성하거나 삭제할 수 있습니다.'
-    : '수정 내역은 [변경사항 저장] 시 누적 통계 및 유효성 검증에 반영됩니다. 17:30 슬롯 변경 시 해당 슬롯만 단독 교체되며, 다음날 밥교대 변경 시 연관 슬롯이 함께 자동 재조정됩니다.'));
+    : '수정 내역은 [변경사항 저장] 시 누적 통계 및 유효성 검증에 반영됩니다. 저녁 고정칸(17:30~21:30)을 누르면 해당 슬롯만 단독 교체되며, 당직·상황병·밥교대(다음날 포함) 카드로 변경하면 연관 슬롯과 앞뒤 근무표가 함께 자동 재조정됩니다.'));
   const delBtn=el('button','btn danger sm no-ro','당일 근무표 삭제');
   delBtn.style.margin='0 0 14px';
   delBtn.addEventListener('click',()=> deleteSchedules([ds], null));
@@ -3342,8 +3359,8 @@ function renderScoreCard(s){
   tr.appendChild(dd); card.appendChild(tr);
   return card;
 }
-function renderLiveScore(s, orig){
-  const now=scoreSchedule(s), was=scoreScheduleCached(orig) || scoreSchedule(orig); if(!now) return null;
+function renderLiveScore(s, orig, nb){
+  const now=scoreSchedule(s, nb), was=scoreScheduleCached(orig) || scoreSchedule(orig); if(!now) return null;
   const gc=GRADE_VAR[now.grade.c], d=now.total-(was?was.total:now.total);
   return el('div','live no-print','<div class="mini" style="background:color-mix(in srgb,'+gc+' 20%,transparent);color:'+gc+'">'+now.total+'</div><b>편집 중 점수</b><span class="sp"></span>'
     +(was ? '<span class="muted">저장된 표 '+was.total+'</span>' : '')
@@ -3469,23 +3486,34 @@ function edKeyInfo(s, key){
   }
   if(key==='P') return {title:'17:00 추가 순찰 변경', sub:md(s.date)+' 17:00', note:'해당 슬롯 근무자만 단독 변경됩니다.'};
   if(key[0]==='D') return {title:key.slice(2)+' 근무자 변경', sub:md(s.date)+' '+key.slice(2), note:'해당 슬롯 근무자만 단독 변경됩니다.'};
-  if(key[0]==='E') return {title:key.slice(2)+' 근무자 변경', sub:md(s.date)+' '+key.slice(2)+' · '+EVENING_LABEL[key.slice(2)][1]+' 칸',
-    note: key==='E:17:30' ? '해당 슬롯 근무자만 단독 변경됩니다 (외출 등). 익일 밥교대 지정 자체를 변경하려면 상단 [다음날 밥교대] 카드를 선택하십시오.' : '해당 슬롯 근무자만 단독 변경됩니다.'};
+  if(key[0]==='E'){
+    const EN={'17:30':'익일 밥교대 지정 자체를 변경하려면 상단 [다음날 밥교대] 카드를 선택하십시오.',
+              '18:30':'다음날 상황병 지정 자체를 변경하려면 상단 [다음날 상황병] 카드를 선택하십시오 (연관 칸·다음날 표 함께 변경).',
+              '19:30':'다음날 당직 지정 자체를 변경하려면 상단 [다음날 당직] 카드를 선택하십시오 (연관 칸·다음날 표 함께 변경).',
+              '20:30':'전날 상황병 지정을 변경하려면 전날 표의 [상황병] 카드를 선택하십시오 (이 칸도 함께 변경).',
+              '21:30':'전날 당직 지정을 변경하려면 전날 표의 [당직] 카드를 선택하십시오 (이 칸도 함께 변경).'};
+    return {title:key.slice(2)+' 근무자 변경', sub:md(s.date)+' '+key.slice(2)+' · '+EVENING_LABEL[key.slice(2)][1]+' 칸',
+      note:'해당 슬롯 근무자만 단독 변경됩니다 (외출 등). '+EN[key.slice(2)]};
+  }
   if(v2KeyLabel(key)){ const rk=v2RoleKey(key), nx=rk.next;
     return {title:(nx?'다음날 ':'')+'배식조 '+(rk.idx+1)+' 변경', sub:md(nx?addDays(s.date,1):s.date),
       note: nx ? '익일 배식조 지정만 변경됩니다. 대상자는 오늘 야간에서 제외되어야 하며(기 배정 시 점검 목록 표시), 익일 근무표 생성 시 자동 연계됩니다.'
                : '당일 배식조 지정만 변경됩니다(당일 CCTV 열외 · 근무시간/분모 산입). 기존 배정 슬롯과 충돌 시 점검 목록을 확인하여 수동 조정하십시오.'}; }
   if(key==='xmess') return {title:'추가배식조 변경', sub:md(s.date), note:'과거 추가배식조 기록만 변경됩니다. 기존 배정 슬롯과의 충돌 여부는 점검 목록을 확인하여 수동 조정하십시오.'};
   if(key==='nextXmess') return {title:'다음날 추가배식조 변경', sub:md(addDays(s.date,1)), note:'과거 익일 추가배식조 기록만 변경됩니다.'};
-  if(key==='duty') return {title:'당직 변경', sub:md(s.date), note:'당직 지정만 변경되며 배정 슬롯은 유지됩니다.'};
-  if(key==='sit') return {title:'상황병 변경', sub:md(s.date), note:'상황병 지정만 변경되며 배정 슬롯은 유지됩니다.'};
-  return {title:(key==='meal'?'밥교대':'다음날 밥교대')+' 변경', sub:md(s.date),
-    note:'밥교대 담당자 변경 시 제약 충돌이 발생하는 슬롯만 대체 인원으로 자동 재조정합니다. 선택 시 연동 변경 슬롯이 사전 표시됩니다.'};
+  const RN={duty:'당일 CCTV 전체 열외 — 새 당직자의 주간·야간·순찰 칸을 다른 인원으로 채우고, 전날 표 19:30(다음날 당직)·다음날 표 21:30(전날 당직)도 함께 바꿉니다.',
+    sit:'상황병 고정칸(평일 14:30, 금 13:30)을 새 상황병으로 바꾸고 나머지 주간·야간·순찰 칸은 다른 인원으로 채웁니다. 전날 표 18:30·다음날 표 20:30도 함께 바꿉니다.',
+    nextDuty:'오늘 19:30을 새 다음날 당직으로 바꾸고 오늘 야간 칸은 다른 인원으로 채웁니다. 다음날 표가 있으면 그 표의 당직과 이틀 뒤 표 21:30도 함께 바꿉니다.',
+    nextSit:'오늘 18:30을 새 다음날 상황병으로 바꾸고 오늘 야간 칸은 다른 인원으로 채웁니다. 다음날 표가 있으면 그 표의 상황병과 이틀 뒤 표 20:30도 함께 바꿉니다.',
+    meal:'밥교대 담당자 변경 시 제약 충돌이 발생하는 슬롯만 대체 인원으로 자동 재조정합니다. 전날 표가 있으면 그 표의 다음날 밥교대(17:30)도 함께 바꿉니다.',
+    nextMeal:'밥교대 담당자 변경 시 제약 충돌이 발생하는 슬롯만 대체 인원으로 자동 재조정합니다. 다음날 표가 있으면 그 표의 밥교대도 함께 바꿉니다.'};
+  return {title:ROLE_EDIT_KR[key]+' 변경', sub:md(key.startsWith('next')?addDays(s.date,1):s.date),
+    note:RN[key]+' 선택 시 함께 바뀌는 칸이 먼저 표시됩니다.'};
 }
 function openEdPick(key){
   if(!vDraft) return;
   const s=vDraft.s, info=edKeyInfo(s,key), cur=schedKeyGet(s,key);
-  const isMeal = key==='meal'||key==='nextMeal';
+  const isMeal = ROLE_EDIT_KEYS.includes(key);   // 역할 교체 — 고른 뒤 연동 변경 미리보기
   $('#edTitle').textContent=info.title;
   const body=$('#edBody'); body.innerHTML='';
   body.appendChild(el('div','edsub','<b>'+esc(info.sub)+'</b><br>'+esc(info.note)));
@@ -3500,7 +3528,7 @@ function openEdPick(key){
   };
   const pick=id=>{
     if((id||null)===(cur||null)){ closeSheet('edSheet'); return; }
-    if(isMeal){ edMealPreview(key, id); return; }
+    if(isMeal){ edRolePreview(key, id); return; }
     schedKeySet(s, key, id, vDraft.orig);
     closeSheet('edSheet'); keepScroll(renderView);
   };
@@ -3545,7 +3573,7 @@ function openEdPick(key){
   if(baseScore) body.appendChild(el('div','edsep','점수 변화는 이 칸만 바꿨을 때 기준입니다. 저장 전까지 위 배지에 반영됩니다.'));
   body.appendChild(list);
   body.appendChild(el('div','edsep','또는'));
-  const none=el('button','btn ghost full', isMeal||key==='duty'||key==='sit'||v2KeyLabel(key) ? '지정 해제' : '미배정으로 변경');
+  const none=el('button','btn ghost full', isMeal||v2KeyLabel(key) ? '지정 해제' : '미배정으로 변경');
   none.disabled=!cur;
   none.addEventListener('click',()=>pick(null));
   body.appendChild(none);
@@ -3611,23 +3639,63 @@ function edScore(key, sel, ex, pick){
   const ok=el('button','btn full', sel===cur ? '현재 배정 유지' : '이 사람으로 변경'); ok.addEventListener('click',()=>pick(sel));
   two.appendChild(back); two.appendChild(ok); body.appendChild(two);
 }
-/* 밥교대 변경 — 함께 바뀌는 칸을 앱 안에서 보여 주고, [적용]하면 임시 표에 반영 */
-function edMealPreview(key, id){
+/* 역할(당직·상황병·밥교대) 변경 — 이 표에서 함께 바뀌는 칸과 저장 시 함께 바뀌는 앞뒤 표를 보여 주고, [적용]하면 임시 표에 반영 */
+function edRolePreview(key, id){
   const s=vDraft.s, cur=schedKeyGet(s,key);
   const res=repairRoleChange(s, key, id);
+  const linked=vLinked(res.sched);
   const body=$('#edBody'); body.innerHTML='';
-  body.appendChild(el('div','edsub','<b>'+esc((key==='meal'?'밥교대':'다음날 밥교대')+': '+nameOf(cur)+' → '+nameOf(id))+'</b>'));
+  body.appendChild(el('div','edsub','<b>'+esc(ROLE_EDIT_KR[key]+': '+nameOf(cur)+' → '+nameOf(id))+'</b>'));
   const lst=el('div','cday-list');
   const item=(t,sub)=>lst.appendChild(el('div','cday-item','<div class="bd"><div class="nm">'+t+'</div>'+(sub?'<div class="cd">'+sub+'</div>':'')+'</div>'));
-  if(key==='nextMeal') item('17:30', esc(nameOf(s.fixed&&s.fixed['17:30']))+' → '+esc(nameOf(id))+' <span class="muted">(밥교대 근무+순찰)</span>');
-  res.changes.forEach(c=> item(esc(repairKeyLabel(c.key)), esc(nameOf(c.from))+' → <b>'+esc(nameOf(c.to))+'</b>'));
-  res.unresolved.forEach(u=> item(esc(repairKeyLabel(u.key)), u.kept?esc(nameOf(u.kept))+' 유지 (대체 인원 없음)':'공석 처리 (대체 인원 없음)'));
-  body.appendChild(el('div','edsep', res.changes.length||res.unresolved.length||key==='nextMeal' ? '연동 변경 슬롯' : '타 슬롯 변경사항 없음'));
+  const lines=(r, add)=>{
+    r.fixedChanges.forEach(c=> add(esc(repairKeyLabel(c.key)), esc(nameOf(c.from))+' → <b>'+esc(nameOf(c.to))+'</b> <span class="muted">(역할 고정칸)</span>'));
+    r.changes.forEach(c=> add(esc(repairKeyLabel(c.key)), esc(nameOf(c.from))+' → <b>'+esc(nameOf(c.to))+'</b>'));
+    r.unresolved.forEach(u=> add(esc(repairKeyLabel(u.key)), u.kept?esc(nameOf(u.kept))+' 유지 (대체 인원 없음)':'<b>공석</b> 처리 (대체 인원 없음 — 직접 채우십시오)'));
+  };
+  lines(res, item);
+  body.appendChild(el('div','edsep', lst.children.length ? '이 표에서 함께 바뀌는 칸' : '이 표의 다른 칸 변경 없음'));
   body.appendChild(lst);
+  const shown=linked.filter(L=>L.ops.length);   // 이틀 뒤 기록만 맞추는 표는 칸이 안 바뀌므로 생략
+  if(shown.length){
+    body.appendChild(el('div','edsep','저장 시 함께 바뀌는 앞뒤 근무표'));
+    const l2=el('div','cday-list');
+    shown.forEach(L=>{
+      const subs=[]; lines(L, (t,sub)=>subs.push(t+' '+sub));
+      const what=L.ops.map(o=>ROLE_EDIT_KR[o.kind]).join('·');
+      l2.appendChild(el('div','cday-item','<div class="bd"><div class="nm">'+esc(mdw(L.date))+' · '+esc(what)+'</div>'+(subs.length?'<div class="cd">'+subs.join('<br>')+'</div>':'')+'</div>'));
+    });
+    body.appendChild(l2);
+  }
+  // 지난 표(오늘 이전)는 이미 선 근무 기록이라 기본으로 바꾸지 않는다 — 기록 정정이면 포함을 고른다
+  const past=linkedRoleChanges(vDraft.orig, res.sched, null).filter(L=>L.ops.length && L.date<todayStr());
+  if(past.length || vDraft.linkPast){
+    const lb=el('label','chk');
+    const cb=el('input'); cb.type='checkbox'; cb.checked=!!vDraft.linkPast;
+    cb.addEventListener('change',()=>{ vDraft.linkPast=cb.checked; edRolePreview(key, id); });
+    lb.appendChild(cb);
+    lb.appendChild(el('span',null,' 지난 근무표('+esc(past.map(L=>calMd(L.date)).join('·')||'—')+')도 함께 바꾸기 — 기록 정정일 때만. 끄면 지난 표는 그대로 두고 점검 목록에 불일치로 표시됩니다.'));
+    body.appendChild(lb);
+  }
+  const base=new Set(validateSchedule(s, linkedNb(s, vLinked(s))));
+  const issues=validateSchedule(res.sched, linkedNb(res.sched, linked)).filter(m=>!base.has(m));
+  if(issues.length){
+    body.appendChild(el('div','edsep','바꾸면 새로 생기는 점검 항목'));
+    issues.forEach(m=> body.appendChild(el('div','why','⚠ '+esc(m))));
+  }
   const two=el('div','two'); two.style.marginTop='12px';
   const back=el('button','btn ghost full','다른 근무자 선택'); back.addEventListener('click',()=>openEdPick(key));
   const ok=el('button','btn full','적용'); ok.addEventListener('click',()=>{ vDraft.s=res.sched; closeSheet('edSheet'); keepScroll(renderView); });
   two.appendChild(back); two.appendChild(ok); body.appendChild(two);
+}
+/* 앞뒤 표 연동 범위 — 기본은 오늘 이후 표만(지난 표는 이미 선 근무 기록). 미리보기에서 지난 표 포함을 고를 수 있다 */
+function linkMin(){ return vDraft && vDraft.linkPast ? null : todayStr(); }
+function vLinked(s){ return linkedRoleChanges(vDraft.orig, s||vDraft.s, linkMin()); }
+/* 편집 중 검증에 쓸 전날 표 — 저장 시 함께 바뀌는 전날 표가 있으면 그 표로 본다 */
+function linkedNb(s, linked){
+  const pd=addDays(s.date,-1), p2=addDays(s.date,-2), L=d=>(linked.find(x=>x.date===d)||{}).sched;
+  const nb={}; if(L(pd)) nb.prev=L(pd); if(L(p2)) nb.prev2=L(p2);
+  return nb;
 }
 function schedToInput(s){
   return {date:s.date, workHoliday:s.workHoliday, dutyId:s.dutyId, situationId:s.situationId,
@@ -5860,11 +5928,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.6.1"></script>
+<script src="firebase-config.js?v=9.7.1"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.6.1"></script>
+<script src="sync.js?v=9.7.1"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

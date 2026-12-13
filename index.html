@@ -1135,7 +1135,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.7.1</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.7.2</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1667,7 +1667,7 @@ body.ro .no-ro{display:none!important}
         야간 번초(각 2시간): 1번초 22:30+02:30, 2번초 23:30+03:30, 3번초 00:30+04:30, 4번초 01:30+05:30.<br>
         고정 슬롯: 17:30(익일 밥교대 및 순찰 1.5h), 18:30(익일 상황병), 19:30(익일 당직), 20:30(전일 상황병), 21:30(전일 당직), 14:30(평일 당일 상황병 · 금 13:30).<br>
         <b>밥교대</b>: 7일 텀 유지, 배정률 낮은 순 자동 편성(신병 전환 시 초기화). 근무시간: 월~목 5h, 금 4.5h, 주말·휴일 2h.<br>
-        <b>배식조(매일 2명)</b>: [배식조 가능] 인원 중 평일 / 토요일 / 일·휴일 3구분 배정률 낮은 순 자동 편성(과거 추가배식조 기록 평일 합산). 당일 CCTV·순찰·밥교대 열외, 전날 야간 제외, 이틀 연속 방지. 근무시간(토 2h, 그 외 3h) 및 분모 산입.<br>
+        <b>배식조(매일 2명)</b>: [배식조 가능] 인원 중 평일 / 토요일 / 일·휴일 3구분 배정률 낮은 순 자동 편성(과거 추가배식조 기록 평일 합산). 당일 주간 CCTV·순찰·밥교대 열외, 이틀 연속 방지. 2026-12-15부터 점심·저녁만 수행(2h, 전날·당일 야간 후보 포함 — 연속 야간 등 일반 제약 동일 적용 · 이전은 토 2h·그 외 3h, 전날·당일 야간 제외).<br>
         <b>평일·주말 분리 집계</b>: 평일 근무표는 평일 기록끼리, 주말·휴일 근무표는 주말·휴일 기록끼리 비교합니다(평균 근무시간·시간대·야간·순찰). 06:30 순번·밥교대·배식조는 전체 기간으로 집계합니다.<br>
         <b>06:30 순번제</b>: 신병 여부와 무관하게 06:30 누적 배정률 최저 순(동률 시 최장 미배정자 우선)으로 순환 배정합니다.<br>
         <b>운항병</b>(활성 1명, 당직·상황병 미편성): 월~목·금 고정 주간 슬롯 2개 및 금·토 야간 주 1회 균등 배정, 주말·휴일은 일반 배정 및 배식조 대상, 밥교대 제외.<br>
@@ -1676,7 +1676,7 @@ body.ro .no-ro{display:none!important}
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.7.1"></script>
+<script src="engine.js?v=9.7.2"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -2607,9 +2607,10 @@ function previewGen(){
   // 당일 배식조 2명 예상
   const xm1=el('div','ln'); xm1.appendChild(el('span','k','당일 배식조'));
   const cm=sim ? (sim.messIds||[]) : [];
+  const allowTodayMessN = messAllowsNight(ds);
   if(cm.length){
     cm.forEach(id=> xm1.appendChild(el('span','pill', esc(nameOf(id)))));
-    xm1.appendChild(el('span','muted','('+MESSGRP_KR[messGroup(ds,ctx.workHoliday)]+' · CCTV 열외)'));
+    xm1.appendChild(el('span','muted','('+MESSGRP_KR[messGroup(ds,ctx.workHoliday)]+(allowTodayMessN?' · 주간 CCTV 열외':' · CCTV 열외')+')'));
   }else if(activeWorkers().some(w=>w.canXmess)){
     xm1.appendChild(el('span','miss','미배정/후보 부족'));
   }else{
@@ -2631,12 +2632,13 @@ function previewGen(){
   }
   box.appendChild(m2);
 
-  // 다음날 배식조 2명 예상 (오늘 야간 제외)
+  // 다음날 배식조 2명 예상 (2026-12-15부터는 오늘 야간 가능)
   const xm2=el('div','ln'); xm2.appendChild(el('span','k','다음날 배식조'));
   const nm=sim ? (sim.nextMessIds||[]) : [];
+  const allowNextMessN = messAllowsNight(nds);
   if(nm.length){
     nm.forEach(id=> xm2.appendChild(el('span','pill', esc(nameOf(id)))));
-    xm2.appendChild(el('span','muted','('+MESSGRP_KR[messGroup(nds,ctx.nextWorkHoliday)]+' · 오늘 야간 제외)'));
+    xm2.appendChild(el('span','muted','('+MESSGRP_KR[messGroup(nds,ctx.nextWorkHoliday)]+(allowNextMessN?' · 오늘 야간 가능':' · 오늘 야간 제외')+')'));
   }else if(inp.nextMessIds.every(v=>v==='__none__')){
     xm2.appendChild(el('span','muted','미편성'));
   }else{
@@ -2645,7 +2647,10 @@ function previewGen(){
   box.appendChild(xm2);
 
   // 후보 부족 점검 — 시간대 열외로 밴드마다 풀이 갈리므로 밴드별로 센다(당일 배식조·다음날 배식조 반영된 풀 기준)
-  const pctx={...ctx, mealId:sim?sim.mealId:ctx.mealId, bothEx:[...ctx.bothEx,...cm], nightEx:[...ctx.nightEx,...nm]};
+  const pctx={...ctx, mealId:sim?sim.mealId:ctx.mealId,
+    dayEx: allowTodayMessN ? [...ctx.dayEx,...cm] : ctx.dayEx,
+    bothEx: allowTodayMessN ? ctx.bothEx : [...ctx.bothEx,...cm],
+    nightEx: allowNextMessN ? ctx.nightEx : [...ctx.nightEx,...nm]};
   const dayPool=dayCandidates(ds,pctx), nightPool=nightCandidates(ds,pctx).filter(w=>w.id!==pctx.mealId);
   const need=el('div','ln'); need.appendChild(el('span','k','후보 충원'));
   exBands().forEach(b=>{
@@ -2673,6 +2678,7 @@ function exCheckReasons(ds, S){
   const R=new Map();   // id -> [{g, cls, label, what, src}]  g: EXG 순번
   const add=(id,g,cls,label,what,src)=>{ if(!id) return; if(!R.has(id)) R.set(id,[]); R.get(id).push({g,cls,label,what,src:src||null}); };
   const pbs=prebookOn(ds), prev=prevV1Sched(ds), carry=prev?schedNextMessIds(prev):[];
+  const allowMessN=messAllowsNight(ds), allowNextMessN=messAllowsNight(addDays(ds,1));
   activeWorkers().forEach(w=>{
     if(!exSetOf(w.id).size) return;
     const pb=pbs.find(p=>p.wid===w.id && ['vacation','exday','exboth','fueltruck','fuelsub'].includes(p.kind));
@@ -2684,7 +2690,8 @@ function exCheckReasons(ds, S){
   add(S.dutyId,0,'duty','당직','당일 당직 — CCTV 전체 제외');
   add(S.prevDutyId,0,'duty','전날 당직','21:30 고정 · 근무취침으로 나머지 제외');
   add(S.prevSituationId,0,'sit','전날 상황병','20:30 고정 · 근무취침으로 나머지 제외');
-  (S.messIds||[]).forEach(id=>add(id,0,'patrol','배식조','당일 배식조 — CCTV·순찰·밥교대 전체 제외', carry.includes(id)?'전날 표':null));
+  (S.messIds||[]).forEach(id=>add(id, allowMessN?1:0, 'patrol','배식조',
+    allowMessN ? '당일 배식조 — 주간 CCTV·순찰·밥교대 제외 (야간 가능)' : '당일 배식조 — CCTV·순찰·밥교대 전체 제외', carry.includes(id)?'전날 표':null));
   add(S.situationId,1,'sit','상황병','14:30 고정 · 나머지 주간 제외');
   add(S.mealId,1,'meal','밥교대','07:00~18:30 밥교대 · 주간 제외 · 야간은 부족할 때만');
   add(S.nextDutyId,1,'duty','다음날 당직','19:30 고정 · 오늘 야간 제외');
@@ -2696,7 +2703,7 @@ function exCheckReasons(ds, S){
   if(sub && sub!==S.nextMealId) add(sub,2,'meal','17:30 대체','17:30 고정·순찰 (다음날 밥교대 외출)');
   if(S.nextMealId) add(S.nextMealId, S.nextMealAuto?2:1, 'meal','다음날 밥교대',
     (S.outing||[]).includes(S.nextMealId) ? '오늘 외출 — 17:30은 대체 · 오늘 야간 제외' : '17:30 고정·순찰 · 16:30·오늘 야간 제외');
-  (S.nextMessIds||[]).forEach(id=>add(id, S.nextMessAuto?2:1, 'patrol','다음날 배식조','오늘 야간 제외'));
+  (S.nextMessIds||[]).forEach(id=>add(id, allowNextMessN?3:(S.nextMessAuto?2:1), 'patrol','다음날 배식조', allowNextMessN?'오늘 야간 가능':'오늘 야간 제외'));
   (S.nextOuting||[]).forEach(id=>add(id,3,'out','다음날 외출','다음날 밥교대·배식조 후보 제외', genOut.src['n'+id]));
   return R;
 }
@@ -2723,7 +2730,7 @@ function renderExCheck(ds, S){
   const box=$('#gExCheck'); if(!box) return;
   box.innerHTML='';
   if(!S){ box.appendChild(el('span','muted','미리보기를 만들 수 없어 표시하지 않습니다.')); return; }
-  const pctx={...S, bothEx:[...(S.bothEx||[]),...(S.messIds||[])], nightEx:[...(S.nightEx||[]),...(S.nextMessIds||[])]};
+  const pctx={...S, ...xmessEx(S)};
   const dayOk=new Set(dayCandidates(ds,pctx).map(w=>w.id));
   const nightOk=new Set(nightCandidates(ds,pctx).filter(w=>w.id!==S.mealId).map(w=>w.id));
   const act=activeWorkers(), R=exCheckReasons(ds, S);
@@ -3102,8 +3109,10 @@ function renderRoleCards(s, ed){
     const nx=el('div','roles-next'); nx.appendChild(el('small',null,'추가배식조 (과거 기록)')); nx.appendChild(mk(XMESS_CARDS));
     wrap.appendChild(nx);
   }else if(s.dailyMess || (s.messIds&&s.messIds.length) || (s.nextMessIds&&s.nextMessIds.length) || ed || DB.workers.some(w=>w.active&&w.canXmess)){
-    const nx=el('div','roles-next');
-    nx.appendChild(el('small',null,'배식조 (당일 CCTV 열외 · 다음날 '+esc(mdw(addDays(s.date,1)))+' 오늘 야간 제외)'));
+    const nx=el('div','roles-next'), nds=addDays(s.date,1);
+    const mDesc = messAllowsNight(s.date) ? '당일 주간 CCTV 열외 · 야간 가능' : '당일 CCTV 열외';
+    const nmDesc = messAllowsNight(nds) ? '다음날 '+esc(mdw(nds))+' 야간 가능' : '다음날 '+esc(mdw(nds))+' 오늘 야간 제외';
+    nx.appendChild(el('small',null,'배식조 ('+mDesc+' · '+nmDesc+')'));
     nx.appendChild(mk(MESS_CARDS));
     wrap.appendChild(nx);
   }
@@ -3389,7 +3398,7 @@ const dlAvgC=r=> avgHours(r)-dlAvgN(r);
 let dayLoadView='cctv';
 const DL_NOTE={
   cctv:'CCTV = 주간 칸 + 야간 번초(2h) + 저녁 고정 칸(17:30~21:30)이며, 밥교대·배식조·순찰은 제외합니다. 평균도 CCTV 시간으로 계산합니다.',
-  all:'합계 = CCTV + 밥교대(월~목 5h·금 4.5h·주말·휴일 2h) + 배식조(토 2h·그 외 3h) + 순찰 가중. 칩의 작은 표시는 CCTV 외, 평균은 합계(공정성 지표 동일) 기준입니다.',
+  all:'합계 = CCTV + 밥교대(월~목 5h·금 4.5h·주말·휴일 2h) + 배식조(2h · 12/15 이전 토 2h·그 외 3h) + 순찰 가중. 칩의 작은 표시는 CCTV 외, 평균은 합계(공정성 지표 동일) 기준입니다.',
   non:'CCTV 외 = 밥교대 + 배식조 + 순찰 가중(07:30·17:30 근무자, 17:00 추가 순찰)입니다. 해당 근무가 있는 인원만 표시됩니다.'};
 function renderDayLoad(s, who, orig){
   const {st, sp, mean}=dayLoadInfo(s), osp=orig?schedHoursSplit(orig):null, v=dayLoadView;
@@ -3495,10 +3504,12 @@ function edKeyInfo(s, key){
     return {title:key.slice(2)+' 근무자 변경', sub:md(s.date)+' '+key.slice(2)+' · '+EVENING_LABEL[key.slice(2)][1]+' 칸',
       note:'해당 슬롯 근무자만 단독 변경됩니다 (외출 등). '+EN[key.slice(2)]};
   }
-  if(v2KeyLabel(key)){ const rk=v2RoleKey(key), nx=rk.next;
-    return {title:(nx?'다음날 ':'')+'배식조 '+(rk.idx+1)+' 변경', sub:md(nx?addDays(s.date,1):s.date),
-      note: nx ? '익일 배식조 지정만 변경됩니다. 대상자는 오늘 야간에서 제외되어야 하며(기 배정 시 점검 목록 표시), 익일 근무표 생성 시 자동 연계됩니다.'
-               : '당일 배식조 지정만 변경됩니다(당일 CCTV 열외 · 근무시간/분모 산입). 기존 배정 슬롯과 충돌 시 점검 목록을 확인하여 수동 조정하십시오.'}; }
+  if(v2KeyLabel(key)){ const rk=v2RoleKey(key), nx=rk.next, td=nx?addDays(s.date,1):s.date, an=messAllowsNight(td);
+    return {title:(nx?'다음날 ':'')+'배식조 '+(rk.idx+1)+' 변경', sub:md(td),
+      note: nx ? (an ? '익일 배식조 지정만 변경됩니다. 대상자는 오늘 야간 배정이 가능하며, 익일 근무표 생성 시 자동 연계됩니다.'
+                     : '익일 배식조 지정만 변경됩니다. 대상자는 오늘 야간에서 제외되어야 하며(기 배정 시 점검 목록 표시), 익일 근무표 생성 시 자동 연계됩니다.')
+               : (an ? '당일 배식조 지정만 변경됩니다(당일 주간 CCTV 열외 · 야간 가능 · 근무시간 2h/분모 산입). 기존 배정 슬롯과 충돌 시 점검 목록을 확인하여 수동 조정하십시오.'
+                     : '당일 배식조 지정만 변경됩니다(당일 CCTV 열외 · 근무시간/분모 산입). 기존 배정 슬롯과 충돌 시 점검 목록을 확인하여 수동 조정하십시오.')}; }
   if(key==='xmess') return {title:'추가배식조 변경', sub:md(s.date), note:'과거 추가배식조 기록만 변경됩니다. 기존 배정 슬롯과의 충돌 여부는 점검 목록을 확인하여 수동 조정하십시오.'};
   if(key==='nextXmess') return {title:'다음날 추가배식조 변경', sub:md(addDays(s.date,1)), note:'과거 익일 추가배식조 기록만 변경됩니다.'};
   const RN={duty:'당일 CCTV 전체 열외 — 새 당직자의 주간·야간·순찰 칸을 다른 인원으로 채우고, 전날 표 19:30(다음날 당직)·다음날 표 21:30(전날 당직)도 함께 바꿉니다.',
@@ -4750,7 +4761,7 @@ function openWorkerSheet(id){
   row.appendChild(sabbathSw());
   f.appendChild(row);
   f.appendChild(el('div','hint','안식교: 매주 토요일(휴일이어도) 07:30~14:30 CCTV 열외, 토요일 밥교대·배식조 제외.'));
-  f.appendChild(el('div','hint','배식조: [배식조 가능] 인원 중 매일 2명 자동 편성(평일 / 토 / 일·휴일 3구분 배정률). 당일 CCTV·순찰·밥교대 열외, 전날 야간 제외, 근무시간(토 2h·그 외 3h) 및 분모 산입. 운항병은 주말·휴일만 대상.'));
+  f.appendChild(el('div','hint','배식조: [배식조 가능] 인원 중 매일 2명 자동 편성(평일 / 토 / 일·휴일 3구분 배정률). 당일 주간 CCTV·순찰·밥교대 열외, 2026-12-15부터 2h 및 전날·당일 야간 가능(이전은 토 2h·그 외 3h, 전날·당일 야간 제외). 운항병은 주말·휴일만 대상.'));
   if(isNavigator(w)) f.appendChild(el('div','hint','운항병(1명, 당직·상황병 미편성): 평일 주간은 고정 슬롯 2개만, 금·토 야간 주 1회, 주말·휴일은 일반 배정 및 배식조 대상, 밥교대 제외.'));
   // 입대일 — 전역일(18개월 - 1일)과 구성원 [전역] 탭의 복무율 표시용
   const inE=el('input'); inE.type='date'; inE.value=w.enlistDate||'';
@@ -5558,7 +5569,7 @@ function renderMineStats(w){
   box.appendChild(el('p','smallnote','비교 기간: '+esc(rangeTxt)+' · 비교군: 신병·말년·운항병 제외 활성 인원 중 해당 기간 근무일수 '+minD+'일 이상인 '+pool.length+'명 · 산출: 개인별 근무표 포함 일수(분모) 대비 배정 횟수(분자) — [카운트 › 공정성] 기준 동일'));
   if(!r || !r.denom){ box.appendChild(el('div','mnone','해당 기간 내 포함된 근무표가 없어 집계할 수 없습니다.')); return box; }
   box.appendChild(el('div','mstat-sum','근무표 포함 일수 <b>'+r.denom+'일</b> · 집계 근무시간 <b>'+r.hours.toFixed(1)+'h</b> · 일평균 <b>'+avgHours(r).toFixed(2)+'h</b>'
-    +'<span class="muted"> (순찰 가중치, 야간 번초 2h, 밥교대 5/4.5/2h, 배식조 토 2h·그 외 3h 포함)</span>'));
+    +'<span class="muted"> (순찰 가중치, 야간 번초 2h, 밥교대 5/4.5/2h, 배식조 2h · 12/15 이전 토 2h·그 외 3h 포함)</span>'));
   if(!isFairW(w)) box.appendChild(el('p','smallnote', esc(roleLabel(w))+' 직책은 배정 규칙 상이로 부대 평균 산출에서 제외됩니다.'));
   else if(!inAvgPool(w, st, minD)) box.appendChild(el('p','smallnote','해당 기간 근무일수가 '+r.denom+'일로 최소 기준('+minD+'일) 미달하여 부대 평균 산출에서 제외되었습니다. 개인 수치는 정상 표시됩니다.'));
   const guard=f=> x=> (st[x.id] && st[x.id].denom>0) ? f(x) : null;
@@ -5928,11 +5939,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.7.1"></script>
+<script src="firebase-config.js?v=9.7.2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.7.1"></script>
+<script src="sync.js?v=9.7.2"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

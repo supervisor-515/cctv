@@ -74,7 +74,7 @@ test('nightPool: 야간 후보 티어 — 실제 야간 근무자는 후보에 �
     assert.ok(P.tiers.flatMap(t => t.list).filter(e => e.on).length === Object.values(s.night).filter(Boolean).length);
     [s.dutyId, s.situationId, s.nextDutyId, s.nextSituationId, s.nextMealId].filter(Boolean)
       .forEach(id => assert.ok(bl.includes(id) || Object.values(s.night).includes(id), s.date + ' 역할자 ' + id));
-    s.messIds.concat(s.nextMessIds).forEach(id => assert.ok(bl.includes(id) || Object.values(s.night).includes(id)));
+    s.messIds.concat(s.nextMessIds).forEach(id => assert.ok(!P.blocked.some(b => b.id === id && /배식조/.test(b.reason)), s.date + ' 배식조 야간 제외 안 됨 ' + id));
     const tierOf = id => (P.tiers.find(t => t.list.some(e => e.id === id)) || {}).key;
     if (s.mealId && ids.includes(s.mealId) && !(i > 0 && Object.values(all[i - 1].night).includes(s.mealId))) assert.strictEqual(tierOf(s.mealId), 'meal');
     if (i > 0) Object.values(all[i - 1].night).forEach(id => { if (ids.includes(id)) assert.ok(['c2', 'c3'].includes(tierOf(id))); });

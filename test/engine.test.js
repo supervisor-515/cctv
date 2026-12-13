@@ -1709,3 +1709,139 @@ test('편집 순위: explainAssignment(rank)가 전체 후보 순서·비교 항
     });
   });
 });
+
+/* ---------- 2026-12-15(화) 배식조 점심·저녁 조정 (2h · 전날/당일 야간 가능) ---------- */
+test('2026-12-15 배식조 시간: 이전은 토2h/그외3h, 2026-12-15부터 전 요일 2h', () => {
+  assert.equal(E.MESS_2H_SINCE, '2026-12-15');
+  assert.equal(E.messAllowsNight('2026-12-14'), false);
+  assert.equal(E.messAllowsNight('2026-12-15'), true);
+  assert.equal(E.messHours('2026-12-12'), 2); // 토 (이전)
+  assert.equal(E.messHours('2026-12-13'), 3); // 일 (이전)
+  assert.equal(E.messHours('2026-12-14'), 3); // 월 (이전)
+  assert.equal(E.messHours('2026-12-15'), 2); // 화 (시행일)
+  assert.equal(E.messHours('2026-12-16'), 2); // 수
+  assert.equal(E.messHours('2026-12-20'), 2); // 일 (시행 이후)
+});
+
+test('2026-12-14(월)→15(화) 경계: 월 배식조는 기존(3h·야간 불가), 화 배식조부터 전날(월)·당일(화) 야간 후보 포함 및 연속 야간 제약 유지', () => {
+  const ws = roster(18, 0, 'm2h');
+  ws.forEach(w => { w.canXmess = true; });
+  E.setDB(freshDB({ workers: ws.map((w, i) => E.normWorker(w, i)) }));
+
+  // 2026-12-13(일) ~ 2026-12-31(목) 19일 연속 생성
+  genRun(ws, '2026-12-13', 19);
+  const S = E.getDB().schedules;
+
+  // 1) 2026-12-13(일): 12/14(월) 배식조는 아직 기존 규칙 → 12/13 야간 제외
+  const s13 = S['2026-12-13'];
+  const pool13 = E.nightPool(s13);
+  s13.nextMessIds.forEach(id => {
+    assert.ok(!Object.values(s13.night).includes(id), '12/13 야간에 12/14 배식조가 들어가면 안 됨');
+    assert.ok(pool13.blocked.some(b => b.id === id && b.reason === '다음날 배식조'), '12/13 nightPool은 12/14 배식조를 제외해야 함');
+  });
+
+  // 2) 2026-12-14(월): 당일 배식조는 3h·야간 제외, 다음날(12/15 화) 배식조는 월 야간 후보에 포함
+  const s14 = S['2026-12-14'];
+  const h14 = E.schedHoursByWorker(s14);
+  const pool14 = E.nightPool(s14);
+  const ex14N = E.explainAssignment(s14, 'N:1', { rank: true });
+  s14.messIds.forEach(id => {
+    assert.equal(h14[id], 3, '12/14(월) 배식조는 3시간');
+    assert.ok(!Object.values(s14.night).includes(id), '12/14(월) 배식조는 당일 야간 불가');
+    assert.ok(pool14.blocked.some(b => b.id === id && b.reason === '당일 배식조'));
+  });
+  s14.nextMessIds.forEach(id => {
+    assert.ok(!E.xmessEx(s14).nightEx.includes(id), '12/14 xmessEx는 12/15 배식조를 야간열외에 넣지 않음');
+    assert.ok(!pool14.blocked.some(b => b.id === id && /배식조/.test(b.reason)), '12/14 nightPool에서 12/15 배식조는 배식조 사유로 제외되지 않음');
+    assert.ok(!ex14N.blocked.some(b => b.id === id && /배식조/.test(b.reason)), '12/14 explainAssignment에서 12/15 배식조는 배식조 사유로 제외되지 않음');
+  });
+
+  // 3) 2026-12-15(화) 이후 전 기간 검증
+  let prevNightAndMessCnt = 0, sameDayNightAndMessCnt = 0;
+  Object.keys(S).filter(d => d >= '2026-12-15').sort().forEach(ds => {
+    const s = S[ds], prev = S[E.addDays(ds, -1)];
+    const sp = E.schedHoursSplit(s), tot = E.schedHoursByWorker(s);
+    const pool = E.nightPool(s);
+    const exN = E.explainAssignment(s, 'N:1', { rank: true });
+    const exD = E.explainAssignment(s, 'D:10:30', { rank: true });
+    assert.deepEqual(prev.nextMessIds, s.messIds, ds + ' 전날 다음날 배식조 이어받기 유지');
+    s.messIds.forEach(id => {
+      // 근무시간 2h (야간도 섰으면 CCTV 2h 추가되어 합계 4h)
+      assert.equal(sp[id].x, 2, ds + ' 배식조 시간은 2h');
+      const stoodNight = Object.values(s.night).includes(id);
+      assert.equal(tot[id], stoodNight ? 4 : 2, ds + ' 배식조 총시간 불일치');
+      if (stoodNight) sameDayNightAndMessCnt++;
+      if (Object.values(prev.night).includes(id)) prevNightAndMessCnt++;
+      // 저장된 dayEx에 배식조가 섞여 들어가지 않아야 함
+      assert.ok(!(s.dayEx || []).includes(id), ds + ' 저장 dayEx에 배식조가 들어가면 안 됨');
+      // 당일 주간 CCTV·고정칸·순찰·밥교대·당직·상황병은 여전히 제외
+      const dayUsed = [...Object.values(s.assign || {}), ...Object.values(s.fixed || {}), s.patrolExtra, s.mealId, s.dutyId, s.situationId];
+      assert.ok(!dayUsed.includes(id), ds + ' 배식조가 주간/고정/순찰/밥교대/역할에 배정됨');
+      assert.ok(exD.blocked.some(b => b.id === id && /배식조/.test(b.reason)), ds + ' 주간 설명에서는 배식조 제외');
+      // 야간 후보에는 배식조 사유로 제외되지 않음
+      assert.ok(!pool.blocked.some(b => b.id === id && /배식조/.test(b.reason)), ds + ' nightPool에서 배식조 제외 없음');
+      assert.ok(!exN.blocked.some(b => b.id === id && /배식조/.test(b.reason)), ds + ' 야간 설명에서 배식조 제외 없음');
+    });
+    // 전날 야간과 당일 야간 연속 배정 없음 (일반 제약 그대로 적용)
+    const prevN = new Set(Object.values(prev.night || {}).filter(Boolean));
+    Object.values(s.night || {}).forEach(id => {
+      if (id) assert.ok(!prevN.has(id), ds + ' 불필요한 야간 연속 발생: ' + id);
+    });
+    assert.deepEqual(E.validateSchedule(s), [], ds + ' 검증 오류: ' + E.validateSchedule(s).join(' | '));
+  });
+  assert.ok(prevNightAndMessCnt > 0, '12/15 이후 전날 야간 → 당일 배식조 배정이 실제로 발생해야 함');
+  assert.ok(sameDayNightAndMessCnt > 0, '12/15 이후 당일 배식조 → 당일 야간 배정이 실제로 발생해야 함');
+
+  // 4) 야간 분모 확인: 12/14 배식조는 그날 nightDen 미산입, 12/15 배식조는 그날 nightDen 산입
+  const stBefore14 = E.buildStats('2026-12-14'), stAfter14 = E.buildStats('2026-12-15');
+  s14.messIds.forEach(id => {
+    assert.equal(stAfter14[id].nightDen - stBefore14[id].nightDen, 0, '12/14 배식조는 nightDen 제외');
+  });
+  const s15 = S['2026-12-15'];
+  const stBefore15 = E.buildStats('2026-12-15'), stAfter15 = E.buildStats('2026-12-16');
+  s15.messIds.forEach(id => {
+    assert.equal(stAfter15[id].nightDen - stBefore15[id].nightDen, 1, '12/15 배식조는 nightDen 포함');
+  });
+});
+
+test('2026-12-15 배식조: 전날(12/14) 야간자를 화요일 배식조로 연계해도 경고 없고, 당일(12/15) 야간 연속 시 일반 야간 연속 경고가 뜬다', () => {
+  const ws = roster(18, 0, 'mcon');
+  ws.forEach(w => { w.canXmess = true; });
+  E.setDB(freshDB({ workers: ws.map((w, i) => E.normWorker(w, i)) }));
+
+  // 12/14(월) 표 생성 후, 12/15 배식조 1명(target)을 12/14 1번초에 수동 배치
+  const inp14 = E.autoInputFor('2026-12-14');
+  inp14.dutyId = ws[0].id; inp14.situationId = ws[1].id;
+  inp14.nextDutyId = ws[2].id; inp14.nextSituationId = ws[3].id;
+  inp14.next2DutyId = ws[4].id; inp14.next2SituationId = ws[5].id;
+  const s14 = E.generateDay(inp14);
+  const target = s14.nextMessIds[0];
+  // target이 아직 12/14 야간이 아니면 1번초에 넣는다
+  if (!Object.values(s14.night).includes(target)) s14.night[1] = target;
+  E.getDB().schedules['2026-12-14'] = s14; E.invalidateStats();
+  assert.ok(!E.validateSchedule(s14).some(m => m.includes('야간/전체열외') || m.includes('배식조')),
+    '12/14 야간에 12/15 배식조 배정은 정상: ' + E.validateSchedule(s14).join(' | '));
+
+  // 12/15(화) 자동 생성: target이 전날 야간자여도 배식조로 그대로 연계되고, 당일 야간(연속)은 피한다
+  const inp15 = E.autoInputFor('2026-12-15');
+  inp15.nextDutyId = ws[4].id; inp15.nextSituationId = ws[5].id;
+  inp15.next2DutyId = ws[6].id; inp15.next2SituationId = ws[7].id;
+  const s15 = E.generateDay(inp15);
+  E.getDB().schedules['2026-12-15'] = s15; E.invalidateStats();
+  assert.ok(s15.messIds.includes(target), '전날(12/14) 야간자도 12/15 배식조로 연계되어야 함');
+  assert.ok(!Object.values(s15.night).includes(target), '전날(12/14) 야간 선 배식조는 12/15 야간 연속을 피해야 함');
+  assert.deepEqual(E.validateSchedule(s15), [], '12/15 검증 오류 없어야 함');
+
+  // nightPool에서 target은 '이틀 연속(c2)' 티어에 있어야 한다 (정상 ok도 아니고 blocked도 아님)
+  const pool15 = E.nightPool(s15);
+  assert.ok(pool15.tiers.find(t => t.key === 'c2').list.some(e => e.id === target), '전날 야간 선 12/15 배식조는 nightPool c2 티어');
+  assert.ok(!pool15.blocked.some(b => b.id === target), '12/15 배식조는 nightPool blocked가 아님');
+
+  // 수동으로 12/15 야간에도 넣으면 일반 '야간 연속' 경고가 뜨고 '야간/전체열외' 경고는 뜨지 않는다
+  const dup = JSON.parse(JSON.stringify(s15));
+  dup.night[2] = target;
+  const msgs = E.validateSchedule(dup);
+  assert.ok(msgs.some(m => m.includes('야간 연속')), '전날+당일 야간 시 일반 야간 연속 경고 발생');
+  assert.ok(!msgs.some(m => m.includes('야간/전체열외')), '배식조 열외 경고는 발생하지 않음');
+});
+

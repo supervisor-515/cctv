@@ -200,11 +200,27 @@ function normPrebook(p){
 }
 /* 그 주에 등록된 유조차 운전병 항목 (없으면 null) */
 function fuelTruckOn(ds){ return (DB.prebook||[]).find(p=> p.kind==='fueltruck' && ds>=p.start && ds<=p.end) || null; }
+/* 유조차 운전병의 열외는 '전 주 일요일 야간 ~ 그 주 일요일 주간'.
+   다음 날(월요일)부터 유조차인 운전병 — 그날(일요일)은 야간만 열외 */
+function fuelTruckNext(ds){ const n=addDays(ds,1); return (DB.prebook||[]).find(p=> p.kind==='fueltruck' && p.start===n) || null; }
+/* 끝나는 일요일의 운전병 — 주간만 열외(오후 1칸은 부분근무), 야간은 일반 근무 후보.
+   분모에서는 빠지고 그날 야간 근무만 분자에 들어간다. 다음날 밥교대 후보에도 들어간다.
+   다음 주도 같은 사람이면 가운데 일요일이라 야간도 빠지므로 null(종전처럼 전체 열외) */
+function fuelEndWid(ds){
+  const p=fuelTruckOn(ds); if(!p || ds!==p.end) return null;
+  const n=fuelTruckNext(ds);
+  return n && n.wid===p.wid ? null : p.wid;
+}
+/* 그 표에서 '끝나는 일요일' 처리를 받은 운전병(주간 열외 dayEx로 저장된 경우만) — 없으면 null */
+function fuelEndOf(s){
+  const wid=fuelEndWid(s.date);
+  return wid && (s.dayEx||[]).includes(wid) && !(s.bothEx||[]).includes(wid) ? wid : null;
+}
 /* 유조차 운전병(정)이 그날 설 수 있는 자리 — 토·일·휴일: 12:30 이후 주간 1칸, (휴일 아닌) 금: 야간 번초 1개.
    그 외 평일은 완전 열외. 휴일 여부는 workHoliday(그 표의 '직장 휴무일')를 넘기면 그 값,
    안 넘기면 공휴일·지정 휴무일로 판단한다. 휴일인 금요일은 오후 1칸만 선다(야간 대신 — 하루 한 자리).
-   어느 날이든 bothEx에는 계속 남으므로 분모(presentOn)에서는 빠지고, 실제 배정된 시간·횟수만
-   분자에 쌓인다 → 평균·배정률만 올라간다. */
+   이 부분근무는 카운트(분자)에서도 빠진다 — 월~토는 bothEx라 분모에서도 빠진다.
+   끝나는 일요일은 dayEx(주간만 열외)라 그날 야간은 일반 근무 후보 — 분모에서는 빠지고 야간만 분자에 잡힌다. */
 function fuelAllowedOn(ds, workHoliday){
   const d = dow(ds);
   const hol = workHoliday===undefined || workHoliday===null ? isHolidayDate(ds) : !!workHoliday;
@@ -213,11 +229,13 @@ function fuelAllowedOn(ds, workHoliday){
   return {day:[], night:false};
 }
 /* 그 표에서 유조차 운전병(정)에게 허용되는 '한 자리' — 자동 배정이든 직접 고친 칸이든 한 칸까지는 정상.
-   운전병은 생성 때 기록(s.fuelId)이 있으면 그 사람, 없으면 그 주 유조차 등록자 중 그날 전체 열외(bothEx)인 사람.
+   운전병은 생성 때 기록(s.fuelId)이 있으면 그 사람, 없으면 그 주 유조차 등록자 중 그날 전체 열외(bothEx)인 사람
+   (끝나는 일요일은 주간 열외(dayEx)인 사람).
    반환 {wid, key:'D:hh:mm'|'N:b'|null} — 허용 칸(토·일·휴일 오후 / 금 야간) 중 실제로 선 첫 자리. 운전병이 없으면 null */
 function fuelAllowedKey(s){
   const p=fuelTruckOn(s.date);
-  const wid = s.fuelId || (p && (s.bothEx||[]).includes(p.wid) ? p.wid : null);
+  const ex = p && ((s.bothEx||[]).includes(p.wid) || (p.wid===fuelEndWid(s.date) && (s.dayEx||[]).includes(p.wid)));
+  const wid = s.fuelId || (ex ? p.wid : null);
   if(!wid) return null;
   const al=fuelAllowedOn(s.date, s.workHoliday);
   const d=al.day.find(sl=> s.assign && s.assign[sl]===wid);
@@ -428,6 +446,7 @@ function presentOn(w, ds, sched){
   if(inInactive(w,ds)) return false;
   if(sched){
     if((sched.bothEx||[]).includes(w.id)) return false;            // 전체열외 → 분모 제외
+    if(fuelEndOf(sched)===w.id) return false;                      // 유조차 끝나는 일요일 → 분모 제외(야간만 분자)
     if(sched.v2 && v2Exempt(sched).includes(w.id)) return false;   // 열람용 v2 표 호환
     if(Array.isArray(sched.activeIds)) return sched.activeIds.includes(w.id); // 생성시 활성자 스냅샷이 정답
     // 스냅샷 없는 구버전 표: 그 표가 만들어질 때 근무자가 아직 없었으면 제외(신규 추가자는 분모 0부터)
@@ -510,6 +529,8 @@ function _computeStats(uptoDate, month, ignoreReset, type){
   });
   for(const ds of dates){
     const s = DB.schedules[ds];
+    const fk = fuelAllowedKey(s), fuelKey = fk && fk.key;   // 유조차 부분근무 칸 — 분자(횟수·시간)에서 뺀다
+    const fuelEnd = fuelEndOf(s);                            // 끝나는 일요일 운전병 — 그날은 야간만 분자에 넣는다
     const g = dayGroup(ds, s.workHoliday);
     const ng = nightGroup(ds, s.nextWorkHoliday);
     const mg = mealGroup(ds, s.workHoliday);
@@ -564,7 +585,7 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     // 분자 (초기화 기준일 이후만 집계 — addH도 okReset로 게이트되어 누적시간이 함께 잘림)
     DAY_SLOTS.forEach(slot=>{
       const id = s.assign && s.assign[slot];
-      if(id && st[id] && okBase[id]){
+      if(id && st[id] && okBase[id] && fuelKey!=='D:'+slot){
         st[id].slotNum[slot]++; st[id].groupNum[g]++;
         st[id].slotGNum[g][slot]++;
         st[id].slotLast[slot]=ds;   // 날짜 오름차순 순회 → 마지막(최근) 배정일이 남음
@@ -575,7 +596,7 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     });
     NIGHT_BUNCHO.forEach(b=>{
       const id = s.night && s.night[b.id];
-      if(id && st[id] && okBase[id]){
+      if(id && st[id] && okBase[id] && fuelKey!=='N:'+b.id){
         st[id].nightNum++; st[id].nightGNum[ng]++; st[id].bunchoNum[b.id]++;
         addH(id, NIGHT_HOURS);
       }
@@ -603,8 +624,8 @@ function _computeStats(uptoDate, month, ignoreReset, type){
     if(s.patrolExtra && st[s.patrolExtra]) st[s.patrolExtra].tiePatrol=ds;
     // 고정 역할 슬롯 시간(부하 반영). 14:30(당일상황)·13:30(금요일 당일상황)도 고정 슬롯이므로 여기서 1회만 집계.
     const fx = s.fixed||{};
-    ['18:30','19:30','20:30','21:30','14:30','13:30'].forEach(k=>{ if(fx[k]&&st[fx[k]]) addH(fx[k], 1); });
-    if(fx['17:30']&&st[fx['17:30']]){ addH(fx['17:30'], 1 + DB.settings.patrolBonus); addN(fx['17:30'], DB.settings.patrolBonus); }
+    ['18:30','19:30','20:30','21:30','14:30','13:30'].forEach(k=>{ if(fx[k]&&st[fx[k]]&&fx[k]!==fuelEnd) addH(fx[k], 1); });
+    if(fx['17:30']&&st[fx['17:30']]&&fx['17:30']!==fuelEnd){ addH(fx['17:30'], 1 + DB.settings.patrolBonus); addN(fx['17:30'], DB.settings.patrolBonus); }
     // 당직/상황병 카운트(표시용, 초기화 기준일 이후만)
     if(s.dutyId&&st[s.dutyId]&&okBase[s.dutyId]) st[s.dutyId].dutyCnt++;
     if(s.situationId&&st[s.situationId]&&okBase[s.situationId]) st[s.situationId].sitCnt++;
@@ -613,16 +634,17 @@ function _computeStats(uptoDate, month, ignoreReset, type){
 }
 function slotHours(slot){ return slot==='07:30' ? 1+DB.settings.patrolBonus : 1; }
 /* 근무표 한 장에서 각자 받은 시간 — _computeStats와 같은 계산(주간칸 1h·07:30/17:30/순찰 가중·야간 2h·고정 역할칸·밥교대·배식조).
-   근무표 화면의 '사람별 오늘 근무' 표시용(배정 로직은 쓰지 않음). */
+   근무표 화면의 '사람별 오늘 근무' 표시용(배정 로직은 쓰지 않음). 유조차 부분근무 칸도 똑같이 뺀다. */
 function schedHoursByWorker(s){
   const ex2 = s.v2 ? v2Exempt(s) : [];
+  const fk = s.v2 ? null : fuelAllowedKey(s), fuelKey = fk && fk.key, fuelEnd = s.v2 ? null : fuelEndOf(s);
   const h={}, add=(id,x)=>{ if(id && !ex2.includes(id)) h[id]=(h[id]||0)+x; };
-  DAY_SLOTS.forEach(slot=> add(s.assign&&s.assign[slot], slotHours(slot)));
-  NIGHT_BUNCHO.forEach(b=> add(s.night&&s.night[b.id], NIGHT_HOURS));
+  DAY_SLOTS.forEach(slot=>{ if(fuelKey!=='D:'+slot) add(s.assign&&s.assign[slot], slotHours(slot)); });
+  NIGHT_BUNCHO.forEach(b=>{ if(fuelKey!=='N:'+b.id) add(s.night&&s.night[b.id], NIGHT_HOURS); });
   add(s.patrolExtra, DB.settings.patrolBonus);
-  const fx=s.fixed||{};
-  ['18:30','19:30','20:30','21:30','14:30','13:30'].forEach(k=> add(fx[k], 1));
-  add(fx['17:30'], 1+DB.settings.patrolBonus);
+  const fx=s.fixed||{}, addF=(id,x)=>{ if(id!==fuelEnd) add(id,x); };   // 끝나는 일요일 운전병은 야간만 센다
+  ['18:30','19:30','20:30','21:30','14:30','13:30'].forEach(k=> addF(fx[k], 1));
+  addF(fx['17:30'], 1+DB.settings.patrolBonus);
   if(s.v2){ Object.entries(s.gate||{}).forEach(([k,id])=> add(id, v2GateHours(k, s.date)));
     (s.messIds||[]).forEach(id=> add(id, messHours(s.date))); }
   else{
@@ -1617,11 +1639,13 @@ function generateDay(input){
 
   /* 2-2) 유조차 운전병(정) 부분근무 사전배정 — 금: 야간 1번초 / 토·일·휴일: 12:30 이후 1칸.
      bothEx에 그대로 남겨두므로 후보 풀(dayCandidates·nightCandidates·mealCandidates·순찰)과
-     분모에서는 계속 빠진다. 여기서 명시적으로 꽂는 자리만 근무로 잡힌다.
-     그날 당직/상황병 역할이 걸려 정상 근무하는 경우는 applyFuelTruckEx가 애초에 bothEx에
-     넣지 않으므로, 사용자 bothEx 포함 여부로 '완전 열외 중인 유조차 인원'만 골라낸다. */
+     분모에서는 계속 빠진다. 여기서 명시적으로 꽂는 자리만 근무로 잡히고, 카운트(분자)에는 넣지 않는다.
+     끝나는 일요일은 dayEx(주간만 열외)라 주간 후보에서만 빠지고 야간·다음날 밥교대는 일반 후보다.
+     다음날 밥교대로 뽑히면 그날 오후 1칸은 배정하지 않는다.
+     그날 당직/상황병 역할이 걸려 정상 근무하는 경우는 applyFuelTruckEx가 애초에 열외에
+     넣지 않으므로, 사용자 열외 포함 여부로 '열외 중인 유조차 인원'만 골라낸다. */
   const fuelPb = fuelTruckOn(ds);
-  const fuelW = fuelPb && userBothEx.includes(fuelPb.wid)
+  const fuelW = fuelPb && (userBothEx.includes(fuelPb.wid) || (fuelPb.wid===fuelEndWid(ds) && userDayEx.includes(fuelPb.wid)))
     ? activeWorkers().find(w=> w.id===fuelPb.wid && !inInactive(w, ds)) : null;
   const fuelDay = {};     // slot -> 유조차 인원 id
   let fuelNight = null;   // {bunchoId}
@@ -1631,6 +1655,7 @@ function generateDay(input){
     const dayRole = new Set([ctx.dutyId, ctx.prevDutyId, ctx.situationId, ctx.prevSituationId].filter(Boolean));
     const nightRole = new Set([ctx.dutyId, ctx.prevDutyId, ctx.nextDutyId, ctx.situationId, ctx.prevSituationId, ctx.nextSituationId].filter(Boolean));
     if(dayRole.has(fuelW.id)) allow.day = [];
+    if(ctx.nextMealId===fuelW.id) allow.day = [];   // 다음날 밥교대(17:30 고정)로 뽑혔으면 오후 1칸은 서지 않는다
     if(nightRole.has(fuelW.id)) allow.night = false;
     const fr = ctx.stats[fuelW.id];
     if(allow.night && !prevNight.has(fuelW.id)){
@@ -1756,7 +1781,7 @@ function generateDay(input){
   // 운항병 사전배정 병합 (주간 고정슬롯은 일반 근무이므로 assign에, 야간은 night에)
   Object.entries(navDay).forEach(([sl,id])=>{ assign[sl]=id; });
   if(navNight) night[navNight.bunchoId]=nav.id;
-  // 유조차 부분근무 병합 (분모는 bothEx로 계속 제외되고, 이 근무시간만 분자에 쌓인다)
+  // 유조차 부분근무 병합 (분모·분자 모두에서 빠진다 — fuelAllowedKey로 통계에서 제외)
   Object.entries(fuelDay).forEach(([sl,id])=>{ assign[sl]=id; });
   if(fuelNight) night[fuelNight.bunchoId]=fuelW.id;
 
@@ -2435,8 +2460,8 @@ function explainAssignment(s, key, opt){
   }
   const fkx=fuelAllowedKey(s);
   if(!rankOnly && who && fkx && fkx.wid===who && fkx.key===key){
-    if(key[0]==='N') return rule(key.slice(2)+'번초', '유조차 운전병 금요일 야간 1회 근무입니다. 누적 횟수가 가장 적은 번초에 우선 배정됩니다.');
-    if(key[0]==='D') return rule(key.slice(2), '유조차 운전병 토·일·휴일 오후 1개 슬롯 근무입니다. 12:30~16:30 중 누적 횟수가 가장 적은 시간대에 우선 배정됩니다.');
+    if(key[0]==='N') return rule(key.slice(2)+'번초', '유조차 운전병 금요일 야간 1회 근무입니다(카운트 제외). 누적 횟수가 가장 적은 번초에 우선 배정됩니다.');
+    if(key[0]==='D') return rule(key.slice(2), '유조차 운전병 토·일·휴일 오후 1개 슬롯 근무입니다(카운트 제외). 12:30~16:30 중 누적 횟수가 가장 적은 시간대에 우선 배정됩니다.');
   }
 
   // ----- 배식조 (매일 2명: mess0/1, nextMess0/1 + 과거 추가배식조 xmess/nextXmess) -----
@@ -2703,8 +2728,9 @@ function prebookConflictsFor(p, s){
   }
   // 휴가·열외: 복귀일/주간열외는 주간만, 휴가 중·모두열외는 전 슬롯 점검
   const returning = p.kind==='vacation' && s.date===p.end;
-  const dayOnly = p.kind==='exday' || returning;
-  const label = returning ? '휴가 복귀일(주간 열외)' : PREBOOK_KR[p.kind];
+  const fuelEnd = p.kind==='fueltruck' && fuelEndWid(s.date)===p.wid;   // 끝나는 일요일은 야간 정상 근무
+  const dayOnly = p.kind==='exday' || returning || fuelEnd;
+  const label = returning ? '휴가 복귀일(주간 열외)' : fuelEnd ? '유조차 운전병(일요일 주간)' : PREBOOK_KR[p.kind];
   const daySl = DAY_SLOTS.filter(sl=> (s.assign&&s.assign[sl]===p.wid)||(s.fixed&&s.fixed[sl]===p.wid));
   if(s.patrolExtra===p.wid) daySl.push('17:00순찰');
   if(daySl.length) out.push('사전등록 충돌: '+label+'('+who+')인데 주간 '+daySl.join('·')+' 배정됨');
@@ -2841,15 +2867,22 @@ function autoInputFor(ds){
   return applyFuelTruckEx(ds, out, pb);
 }
 /* 유조차 운전병(정)·대체자(부)를 그날 전체 열외에 추가한다.
+   정 운전병은 '전 주 일요일 야간 ~ 그 주 일요일 주간': 시작 전날(일요일)은 야간 열외(nightEx),
+   끝나는 일요일은 주간 열외(dayEx — 야간은 일반 근무 후보, 분모 제외·야간만 분자). 2주 연속이면 가운데 일요일은 전체 열외.
    단 그날 당직/상황병 역할이 걸려 있으면(전날·다음날 역할 포함) 부 운전병이 유조차를 맡으므로
    본인은 그 역할 근무를 그대로 서야 한다 → 열외에서 뺀다. */
 function applyFuelTruckEx(ds, out, pb){
   const fuelIds = (pb||prebookOn(ds)).filter(p=> p.kind==='fueltruck' || p.kind==='fuelsub').map(p=>p.wid);
-  if(!fuelIds.length) return out;
+  const next = fuelTruckNext(ds);
+  if(!fuelIds.length && !next) return out;
   const roleIds = new Set([out.dutyId, out.situationId, out.prevDutyId, out.prevSituationId,
                            out.nextDutyId, out.nextSituationId].filter(Boolean));
+  const endW = fuelEndWid(ds);
   const add = fuelIds.filter(id=> !roleIds.has(id));
-  out.bothEx = [...new Set((out.bothEx||[]).concat(add))];
+  out.bothEx = [...new Set((out.bothEx||[]).concat(add.filter(id=> id!==endW)))];
+  if(endW && add.includes(endW)) out.dayEx = [...new Set((out.dayEx||[]).concat(endW))];
+  if(next && !roleIds.has(next.wid) && !out.bothEx.includes(next.wid))
+    out.nightEx = [...new Set((out.nightEx||[]).concat(next.wid))];
   return out;
 }
 
@@ -3010,7 +3043,7 @@ if(typeof module!=='undefined' && module.exports){
     migrate, normWorker, normPrebook, normSched,
     // 날짜/그룹
     pad, todayStr, addDays, dow, dayGroup, nightGroup, mealGroup, latestSchedDate,
-    holidayName, isHolidayDate, prebookOn, sabbathSatSlotEx, OUTING_EVE, outingDayOk, outingDaySlots, outingTime, outingSlotsText, prebookOutingIds, RELIGION_SLOT, religionDayOk, idList, pick1730Sub, sabbathOff, SABBATH_SAT_SLOTS, weekMonday, fuelTruckOn, fuelAllowedOn, fuelAllowedKey,
+    holidayName, isHolidayDate, prebookOn, sabbathSatSlotEx, OUTING_EVE, outingDayOk, outingDaySlots, outingTime, outingSlotsText, prebookOutingIds, RELIGION_SLOT, religionDayOk, idList, pick1730Sub, sabbathOff, SABBATH_SAT_SLOTS, weekMonday, fuelTruckOn, fuelTruckNext, fuelEndWid, fuelEndOf, fuelAllowedOn, fuelAllowedKey,
     // 근무자
     W, nameOf, isRecruit, isNavigator, isVeteran, activeNavigator, navFixedDaySlots, navNightBalance,
     activeWorkers, inInactive, presentOn, scheduleRefCount,

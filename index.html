@@ -1135,7 +1135,7 @@ body.ro .no-ro{display:none!important}
   <header class="top">
     <div class="logo"><h1>CCTV 근무표</h1></div>
     <div class="spacer"></div>
-    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.7.2</span>
+    <span class="pill" title="앱 버전 — 새 버전이 나오면 아래에 [새로고침] 알림이 뜹니다">v9.8.0</span>
     <span class="pill" id="roBadge" style="display:none">열람 전용</span>
     <button class="pill sybadge" id="syBadge" type="button" style="display:none" title="서버 동기화 상태 — 눌러서 열기"></button>
   </header>
@@ -1676,7 +1676,7 @@ body.ro .no-ro{display:none!important}
     </div>
   </section>
 </div>
-<script src="engine.js?v=9.7.2"></script>
+<script src="engine.js?v=9.8.0"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -2089,10 +2089,17 @@ function renderFuelNotice(ds){
   const f=fuelTruckOn(ds);
   if(f){
     const al=fuelAllowedOn(ds, genWorkHoliday(ds));
-    const today = al.night ? '오늘(금)은 야간 번초 1개가 자동 배정됩니다.'
-                : al.day.length ? '오늘은 '+al.day[0]+'~'+al.day[al.day.length-1]+' 중 1칸이 자동 배정됩니다.'
+    const today = al.night ? '오늘(금)은 야간 번초 1개가 자동 배정됩니다(카운트 제외).'
+                : al.day.length ? '오늘은 '+al.day[0]+'~'+al.day[al.day.length-1]+' 중 1칸이 자동 배정됩니다(카운트 제외).'
                 : '오늘은 열외입니다.';
-    box.innerHTML='<div class="ok">금주 유조차 운전병: <b>'+esc(nameOf(f.wid))+'</b> ('+esc(f.start)+' ~ '+esc(f.end)+') — 평일(월~목) 종일 열외, 금요일 야간 1슬롯, 주말·휴일 12:30 이후 1슬롯만 배정됩니다 (해당 주 7일 전체 분모 제외). '+today+' 추가 열외 필요 시 하단 열외 설정에서 유조차 운전병을 선택하십시오.</div>';
+    const endDay = fuelEndWid(ds)===f.wid ? ' 오늘 야간은 일반 근무 후보이며 야간 근무만 카운트됩니다(분모 제외). 다음날 밥교대로 뽑히면 오후 1칸은 배정되지 않습니다.' : '';
+    const nf = fuelTruckNext(ds);
+    const next = !nf ? '' : nf.wid===f.wid ? ' 다음 주도 유조차 운전병이라 오늘 야간도 열외입니다.'
+               : ' 다음 주 유조차 운전병 <b>'+esc(nameOf(nf.wid))+'</b>은(는) 오늘 야간부터 열외입니다.';
+    box.innerHTML='<div class="ok">금주 유조차 운전병: <b>'+esc(nameOf(f.wid))+'</b> ('+esc(f.start)+' ~ '+esc(f.end)+') — 전 주 일요일 야간부터 열외, 평일(월~목) 종일 열외, 금요일 야간 1슬롯, 주말·휴일 12:30 이후 1슬롯만 배정됩니다. 이 부분근무는 카운트에서 제외되고 분모에서도 제외되며, 끝나는 일요일은 주간 열외·야간 일반 근무(야간만 카운트)입니다. '+today+endDay+next+' 추가 열외 필요 시 하단 열외 설정에서 유조차 운전병을 선택하십시오.</div>';
+  }else if(fuelTruckNext(ds)){
+    const nf=fuelTruckNext(ds);
+    box.innerHTML='<div class="ok">다음 주 유조차 운전병: <b>'+esc(nameOf(nf.wid))+'</b> ('+esc(nf.start)+' ~ '+esc(nf.end)+') — 오늘(일) 야간부터 열외입니다.</div>';
   }else{
     box.innerHTML='<div class="warn">⚠ 금주 유조차 운전병이 등록되지 않았습니다. [달력] 탭에서 금주 유조차 일정을 등록하십시오.</div>';
   }
@@ -2159,8 +2166,9 @@ function refreshGenSelectors(){
     dayEx:  pb.filter(p=> p.kind==='exday'  || (p.kind==='vacation' && ds===p.end)).map(p=>p.wid),
     bothEx: pb.filter(p=> p.kind==='exboth' || (p.kind==='vacation' && ds<p.end)).map(p=>p.wid)
   }, ds);
-  // 유조차 운전병(정): 분모는 그 주 7일 내내 제외, 열외는 요일별 실제 규칙대로
-  //   평일(월~목) 종일 · 금 야간 번초 외 전부 · 토/일·휴일 12:30~16:30 외 전부 (열려 있는 칸 안에서 추가 열외 가능)
+  // 유조차 운전병(정): 전 주 일요일 야간 ~ 그 주 일요일 주간 열외, 열외는 요일별 실제 규칙대로
+  //   시작 전날(일) 야간 · 평일(월~목) 종일 · 금 야간 번초 외 전부 · 토/일·휴일 12:30~16:30 외 전부 (열려 있는 칸 안에서 추가 열외 가능)
+  //   끝나는 일요일까지 분모 제외. 끝나는 일요일은 주간만 열외(야간·다음날 밥교대는 일반 후보, 야간만 분자). 부분근무 칸은 카운트 제외.
   // 유조차 대체(부)는 그 기간 종일 열외. 그날 당직/상황병 역할이면 정상 근무라 제외하지 않음.
   if(!existing){
     // 전날 당직/상황병(근무취침)은 아래에서 전날 표로 다시 채워지므로 여기서는 전날 표 값을 직접 쓴다 — 칸이 아직 이전 날짜 값일 수 있음
@@ -2171,6 +2179,8 @@ function refreshGenSelectors(){
       const fi = p.kind==='fueltruck' ? fuelExInfo(ds) : null;
       if(fi && fi.wid===p.wid) exMarkFuel(fi); else exMarkFull(p.wid, true);
     });
+    const nf=fuelTruckNext(ds);   // 다음 주 유조차 운전병: 시작 전날(일) 야간부터 열외
+    if(nf && !roleIds.has(nf.wid) && !genEx.omit.has(nf.wid)) NIGHT_UNITS.forEach(u=>exUnitsOf(nf.wid).add(u));
   }
   setGenOutFrom(existing, ds, prev);
   renderExChips();
@@ -2216,15 +2226,16 @@ const NIGHT_UNITS = ['N1','N2','N3','N4'];
 const genEx = { units:{}, omit:new Set(), open:null, detail:false, fuel:null };
 
 /* 유조차 운전병(정) — 그날 설 수 있는 칸(allowed) 외에는 유조차 운행 때문에 열외(잠금, 풀 수 없음).
-   분모는 7일 내내 제외. 저장은 종전과 같이 bothEx(전체 열외·분모 제외) + 열린 칸 중 추가로 고른 열외는 slotEx. */
+   월~토는 bothEx(전체 열외·분모 제외) + 열린 칸 중 추가로 고른 열외는 slotEx.
+   끝나는 일요일(end)은 야간도 열린 칸 → dayEx(주간 열외)로 저장. 분모 제외는 엔진(presentOn)이 맡는다. */
 function fuelExInfo(ds){
   const f=fuelTruckOn(ds); if(!f) return null;
-  const al=fuelAllowedOn(ds, genWorkHoliday(ds));
-  const allowed=[...al.day, ...(al.night?NIGHT_UNITS:[])];
-  return {wid:f.wid, allowed, inherent:exUnits().filter(u=>!allowed.includes(u)), night:al.night};
+  const al=fuelAllowedOn(ds, genWorkHoliday(ds)), end=fuelEndWid(ds)===f.wid;
+  const allowed=[...al.day, ...(al.night||end?NIGHT_UNITS:[])];
+  return {wid:f.wid, allowed, inherent:exUnits().filter(u=>!allowed.includes(u)), night:al.night, end};
 }
 function isFuelEx(wid){ return !!(genEx.fuel && genEx.fuel.wid===wid); }
-function exMarkFuel(fi){ fi.inherent.forEach(u=>exUnitsOf(fi.wid).add(u)); genEx.omit.add(fi.wid); genEx.fuel=fi; }
+function exMarkFuel(fi){ fi.inherent.forEach(u=>exUnitsOf(fi.wid).add(u)); if(!fi.end) genEx.omit.add(fi.wid); genEx.fuel=fi; }
 
 function exUnitsOf(wid){ return genEx.units[wid] || (genEx.units[wid]=new Set()); }
 function exSetOf(wid){ return genEx.units[wid] || new Set(); }
@@ -2252,7 +2263,7 @@ function exLabel(wid){
   if(isFuelEx(wid)){
     const f=genEx.fuel, left=f.allowed.filter(u=>!set.has(u));
     if(!left.length) return '유조차 · 종일';
-    const what = f.night ? '야간' : '오후';
+    const what = f.end ? '오후·야간' : f.night ? '야간' : '오후';
     return '유조차 · '+what+(left.length<f.allowed.length?' 일부':'')+'만 가능';
   }
   if(exIsFull(wid)) return '종일';
@@ -2269,9 +2280,11 @@ function setGenExFrom(src, ds){
   Object.entries(normSlotEx(src.slotEx)).forEach(([w,us])=>add(w,us));
   // 유조차 운전병이 전체 열외로 저장돼 있으면 요일별 실제 열외로 되돌려 보여준다(추가로 고른 칸은 slotEx에서)
   const fi = ds ? fuelExInfo(ds) : null;
-  if(fi && (src.bothEx||[]).includes(fi.wid)){
+  if(fi && ((src.bothEx||[]).includes(fi.wid) || (fi.end && (src.dayEx||[]).includes(fi.wid)))){
+    const nightOff = fi.end && (src.nightEx||[]).includes(fi.wid);
     delete genEx.units[fi.wid]; exMarkFuel(fi);
     ((normSlotEx(src.slotEx))[fi.wid]||[]).forEach(u=>{ if(fi.allowed.includes(u)) exUnitsOf(fi.wid).add(u); });
+    if(nightOff) NIGHT_UNITS.forEach(u=>exUnitsOf(fi.wid).add(u));
   }
 }
 /* 엔진에 넘길 네 필드로 분해 — 주간 전체=dayEx, 야간 전체=nightEx, 종일+분모제외=bothEx, 나머지=slotEx */
@@ -2279,6 +2292,14 @@ function genExPayload(){
   const dayEx=[], nightEx=[], bothEx=[], slotEx={};
   Object.entries(genEx.units).forEach(([wid,set])=>{
     if(!set.size) return;
+    if(isFuelEx(wid) && genEx.fuel.end){   // 끝나는 일요일: 주간 열외(오후 1칸 자동) + 야간은 일반 근무
+      const allNight=NIGHT_UNITS.every(u=>set.has(u));
+      dayEx.push(wid);
+      if(allNight) nightEx.push(wid);
+      const extra=[...set].filter(u=> genEx.fuel.allowed.includes(u) && !(u[0]==='N' && allNight));
+      if(extra.length) slotEx[wid]=extra;
+      return;
+    }
     if(genEx.omit.has(wid)){
       bothEx.push(wid);
       if(isFuelEx(wid)){ const extra=[...set].filter(u=>genEx.fuel.allowed.includes(u)); if(extra.length) slotEx[wid]=extra; }
@@ -2305,7 +2326,7 @@ function renderExChips(){
   }else{
     exList.forEach(w=>{
       const e=el('div','e','<b>'+esc(w.name)+'</b>');
-      e.appendChild(el('span','w', esc(exLabel(w.id)+(genEx.omit.has(w.id)?' · 분모제외':''))));
+      e.appendChild(el('span','w', esc(exLabel(w.id)+(genEx.omit.has(w.id)||(isFuelEx(w.id)&&genEx.fuel.end)?' · 분모제외':''))));
       sum.appendChild(e);
     });
     extra.forEach(([c,id,txt])=>{
@@ -2383,9 +2404,9 @@ function exUnitBtn(wid, unit, text, redraw, locked){
 /* 유조차 운전병 패널 — 운행 때문에 열외인 칸은 잠그고, 설 수 있는 칸 안에서만 추가 열외를 고른다 */
 function exPanelFuel(w, p, redraw){
   const f=genEx.fuel;
-  p.appendChild(el('div','who', esc(w.name)+' — 유조차 운행 주간 (해당 주 7일 분모 제외)'));
+  p.appendChild(el('div','who', esc(w.name)+' — 유조차 운행 주간 (분모 제외'+(f.end ? ', 끝나는 일요일: 야간만 카운트)' : ')')));
   p.appendChild(el('p','smallnote', f.allowed.length
-    ? '당일은 '+(f.night?'야간 번초':'12:30~16:30')+' 중 1개 슬롯만 배정됩니다 (자동 편성). 잠금 슬롯은 유조차 운행에 따른 열외입니다. 추가 열외 필요 시 슬롯을 직접 선택하십시오.'
+    ? '당일은 '+(f.night?'야간 번초':'12:30~16:30')+' 중 1개 슬롯만 배정됩니다 (자동 편성, 카운트 제외).'+(f.end ? ' 야간·다음날 밥교대는 일반 후보이며 야간 근무만 카운트됩니다. 다음날 밥교대로 뽑히면 오후 1칸은 배정되지 않습니다.' : '')+' 잠금 슬롯은 유조차 운행에 따른 열외입니다. 추가 열외 필요 시 슬롯을 직접 선택하십시오.'
     : '당일은 유조차 운행으로 CCTV 근무에서 전체 열외됩니다.'));
   if(f.allowed.length){
     const u=el('div','units');
@@ -2401,7 +2422,7 @@ function exPanelFuel(w, p, redraw){
   d.addEventListener('toggle',()=>{ genEx.detail=d.open; });
   p.appendChild(d);
   const lab=el('label','chk'), cb=el('input'); cb.type='checkbox'; cb.checked=true; cb.disabled=true;
-  lab.appendChild(cb); lab.appendChild(el('span',null,'통계 분모(근무표 수)에서 제외 (유조차 운행 주간 7일 고정)'));
+  lab.appendChild(cb); lab.appendChild(el('span',null, f.end ? '통계 분모(근무표 수)에서 제외 (끝나는 일요일 — 야간 근무만 분자에 포함)' : '통계 분모(근무표 수)에서 제외 (유조차 운행 주간 고정)'));
   p.appendChild(lab);
   return p;
 }
@@ -2682,10 +2703,11 @@ function exCheckReasons(ds, S){
   activeWorkers().forEach(w=>{
     if(!exSetOf(w.id).size) return;
     const pb=pbs.find(p=>p.wid===w.id && ['vacation','exday','exboth','fueltruck','fuelsub'].includes(p.kind));
-    const label = pb ? (pb.kind==='vacation' && ds===pb.end && pb.end!==pb.start ? '휴가 복귀' : PREBOOK_KR[pb.kind]) : '시간대 열외';
+    const nf = !pb && fuelTruckNext(ds) && fuelTruckNext(ds).wid===w.id;   // 다음 주 유조차 — 오늘(일) 야간부터 열외
+    const label = pb ? (pb.kind==='vacation' && ds===pb.end && pb.end!==pb.start ? '휴가 복귀' : PREBOOK_KR[pb.kind]) : nf ? '유조차 운전병' : '시간대 열외';
     const what = isFuelEx(w.id) ? exLabel(w.id)
                : genEx.omit.has(w.id) ? 'CCTV 전체·분모 제외'+(pb && pb.end>ds ? ' (~'+calMd(pb.end)+')' : '') : exLabel(w.id);
-    add(w.id, exIsFull(w.id)?0:1, 'ex', label, what, pb?'일정':null);
+    add(w.id, exIsFull(w.id)?0:1, 'ex', label, what, pb||nf?'일정':null);
   });
   add(S.dutyId,0,'duty','당직','당일 당직 — CCTV 전체 제외');
   add(S.prevDutyId,0,'duty','전날 당직','21:30 고정 · 근무취침으로 나머지 제외');
@@ -3767,8 +3789,9 @@ function pbDayInfo(p, ds){
   if(p.kind==='fuelsub') return {word:'유조차', cls:'cw-fuel', label:'유조차 (부)', cond:'종일 열외 · 당직/상황병 편성 시 정상 투입'};
   if(p.kind==='fueltruck'){
     const s=DB.schedules[ds], al=fuelAllowedOn(ds, s ? s.workHoliday : undefined);   // 표가 있으면 그 표의 직장 휴무일 기준
-    const cond = al.night ? '야간 번초만 가능, 나머지 열외'
-               : al.day.length ? al.day[0]+'~'+al.day[al.day.length-1]+'만 가능, 나머지 열외'
+    const end=fuelEndWid(ds)===p.wid;   // 끝나는 일요일: 야간은 일반 근무(야간만 카운트)
+    const cond = al.night ? '야간 번초 1개만 가능(카운트 제외), 나머지 열외'
+               : al.day.length ? al.day[0]+'~'+al.day[al.day.length-1]+' 중 1칸만 가능(카운트 제외), '+(end ? '야간 일반 근무(야간만 카운트)' : '나머지 열외')
                : '종일 열외';
     return {word:'유조차', cls:'cw-fuel', label:'유조차 (정)', cond:cond+' (분모 제외)'};
   }
@@ -4114,7 +4137,7 @@ function renderPrebookForm(){
   $('#pbEndField').style.display = (kind==='duty'||kind==='situation'||kind==='fueltruck'||kind==='outing') ? 'none' : '';
   if(!$('#pbStart').value) $('#pbStart').value=todayStr();
   const st=$('#pbKindNote');
-  if(kind==='fueltruck') st.innerHTML='<div class="hint">유조차 운전병: 선택 일자가 포함된 주(월~일) 전체로 등록되며 CCTV 근무에서 전체 열외(분모 제외)됩니다. 단, 당직/상황병 편성 일자는 부 운전병이 유조차를 운행하므로 해당 역할 근무는 정상 투입됩니다.</div>';
+  if(kind==='fueltruck') st.innerHTML='<div class="hint">유조차 운전병: 선택 일자가 포함된 주(월~일)로 등록되며, 전 주 일요일 야간부터 그 주 일요일 주간까지 CCTV 근무에서 열외됩니다. 금 야간·토/일 오후 1칸 부분근무는 카운트에서 제외되고(분모도 제외), 끝나는 일요일은 야간 근무만 카운트됩니다. 단, 당직/상황병 편성 일자는 부 운전병이 유조차를 운행하므로 해당 역할 근무는 정상 투입됩니다.</div>';
   else if(kind==='fuelsub') st.innerHTML='<div class="hint">유조차 대체(부 운전병): 정 운전병의 당직 편성 등으로 운행 불가 시 지정하십시오. 지정 기간 동안 CCTV 근무에서 전체 열외됩니다.</div>';
   else if(kind==='vacation') st.innerHTML='<div class="hint">휴가 복귀일(최종일)은 주간만 열외되며, 당일 야간 번초부터 근무 투입 대상입니다.</div>';
   else if(kind==='outing') st.innerHTML='<div class="hint">평일외출: 월~목 17:30~21:00, 금 16:00~21:30. 전날 표의 다음날 밥교대·배식조와 당일 표의 외출 시간 칸에서 제외되며, 생성 탭 \'다음날 외출\'·\'당일 외출\'에 자동 체크됩니다.</div>';
@@ -5939,11 +5962,11 @@ window.addEventListener('load',()=>{
 </script>
 <!-- 서버 동기화(선택): firebase-config.js가 있으면 자동 설정, 없으면 404 무시.
      오프라인이면 SDK 로드가 실패하고 sync.js가 로컬 전용으로 동작합니다. -->
-<script src="firebase-config.js?v=9.7.2"></script>
+<script src="firebase-config.js?v=9.8.0"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="sync.js?v=9.7.2"></script>
+<script src="sync.js?v=9.8.0"></script>
 
 <!-- 서비스 워커 등록: 설치(홈 화면 추가)와 오프라인 동작.
      file:// 로 열면 등록되지 않습니다(http/https 또는 localhost 필요). -->

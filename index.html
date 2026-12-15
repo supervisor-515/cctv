@@ -2092,11 +2092,11 @@ function renderFuelNotice(ds){
     const today = al.night ? '오늘(금)은 야간 번초 1개가 자동 배정됩니다(카운트 제외).'
                 : al.day.length ? '오늘은 '+al.day[0]+'~'+al.day[al.day.length-1]+' 중 1칸이 자동 배정됩니다(카운트 제외).'
                 : '오늘은 열외입니다.';
-    const endDay = fuelEndWid(ds)===f.wid ? ' 오늘 야간은 정상 근무이며 카운트에 포함됩니다.' : '';
+    const endDay = fuelEndWid(ds)===f.wid ? ' 오늘 야간은 일반 근무 후보이며 야간 근무만 카운트됩니다(분모 제외). 다음날 밥교대로 뽑히면 오후 1칸은 배정되지 않습니다.' : '';
     const nf = fuelTruckNext(ds);
     const next = !nf ? '' : nf.wid===f.wid ? ' 다음 주도 유조차 운전병이라 오늘 야간도 열외입니다.'
                : ' 다음 주 유조차 운전병 <b>'+esc(nameOf(nf.wid))+'</b>은(는) 오늘 야간부터 열외입니다.';
-    box.innerHTML='<div class="ok">금주 유조차 운전병: <b>'+esc(nameOf(f.wid))+'</b> ('+esc(f.start)+' ~ '+esc(f.end)+') — 전 주 일요일 야간부터 열외, 평일(월~목) 종일 열외, 금요일 야간 1슬롯, 주말·휴일 12:30 이후 1슬롯만 배정됩니다. 이 부분근무는 카운트에서 제외되고 월~토는 분모에서도 제외되며, 끝나는 일요일 야간은 정상 근무(카운트 포함)입니다. '+today+endDay+next+' 추가 열외 필요 시 하단 열외 설정에서 유조차 운전병을 선택하십시오.</div>';
+    box.innerHTML='<div class="ok">금주 유조차 운전병: <b>'+esc(nameOf(f.wid))+'</b> ('+esc(f.start)+' ~ '+esc(f.end)+') — 전 주 일요일 야간부터 열외, 평일(월~목) 종일 열외, 금요일 야간 1슬롯, 주말·휴일 12:30 이후 1슬롯만 배정됩니다. 이 부분근무는 카운트에서 제외되고 분모에서도 제외되며, 끝나는 일요일은 주간 열외·야간 일반 근무(야간만 카운트)입니다. '+today+endDay+next+' 추가 열외 필요 시 하단 열외 설정에서 유조차 운전병을 선택하십시오.</div>';
   }else if(fuelTruckNext(ds)){
     const nf=fuelTruckNext(ds);
     box.innerHTML='<div class="ok">다음 주 유조차 운전병: <b>'+esc(nameOf(nf.wid))+'</b> ('+esc(nf.start)+' ~ '+esc(nf.end)+') — 오늘(일) 야간부터 열외입니다.</div>';
@@ -2168,7 +2168,7 @@ function refreshGenSelectors(){
   }, ds);
   // 유조차 운전병(정): 전 주 일요일 야간 ~ 그 주 일요일 주간 열외, 열외는 요일별 실제 규칙대로
   //   시작 전날(일) 야간 · 평일(월~목) 종일 · 금 야간 번초 외 전부 · 토/일·휴일 12:30~16:30 외 전부 (열려 있는 칸 안에서 추가 열외 가능)
-  //   월~토는 분모 제외, 끝나는 일요일은 주간만 열외(야간 정상 근무·카운트 포함). 부분근무 칸은 카운트 제외.
+  //   끝나는 일요일까지 분모 제외. 끝나는 일요일은 주간만 열외(야간·다음날 밥교대는 일반 후보, 야간만 분자). 부분근무 칸은 카운트 제외.
   // 유조차 대체(부)는 그 기간 종일 열외. 그날 당직/상황병 역할이면 정상 근무라 제외하지 않음.
   if(!existing){
     // 전날 당직/상황병(근무취침)은 아래에서 전날 표로 다시 채워지므로 여기서는 전날 표 값을 직접 쓴다 — 칸이 아직 이전 날짜 값일 수 있음
@@ -2227,7 +2227,7 @@ const genEx = { units:{}, omit:new Set(), open:null, detail:false, fuel:null };
 
 /* 유조차 운전병(정) — 그날 설 수 있는 칸(allowed) 외에는 유조차 운행 때문에 열외(잠금, 풀 수 없음).
    월~토는 bothEx(전체 열외·분모 제외) + 열린 칸 중 추가로 고른 열외는 slotEx.
-   끝나는 일요일(end)은 야간도 열린 칸이고 분모에 들어간다 → dayEx(주간 열외)로 저장. */
+   끝나는 일요일(end)은 야간도 열린 칸 → dayEx(주간 열외)로 저장. 분모 제외는 엔진(presentOn)이 맡는다. */
 function fuelExInfo(ds){
   const f=fuelTruckOn(ds); if(!f) return null;
   const al=fuelAllowedOn(ds, genWorkHoliday(ds)), end=fuelEndWid(ds)===f.wid;
@@ -2326,7 +2326,7 @@ function renderExChips(){
   }else{
     exList.forEach(w=>{
       const e=el('div','e','<b>'+esc(w.name)+'</b>');
-      e.appendChild(el('span','w', esc(exLabel(w.id)+(genEx.omit.has(w.id)?' · 분모제외':''))));
+      e.appendChild(el('span','w', esc(exLabel(w.id)+(genEx.omit.has(w.id)||(isFuelEx(w.id)&&genEx.fuel.end)?' · 분모제외':''))));
       sum.appendChild(e);
     });
     extra.forEach(([c,id,txt])=>{
@@ -2404,9 +2404,9 @@ function exUnitBtn(wid, unit, text, redraw, locked){
 /* 유조차 운전병 패널 — 운행 때문에 열외인 칸은 잠그고, 설 수 있는 칸 안에서만 추가 열외를 고른다 */
 function exPanelFuel(w, p, redraw){
   const f=genEx.fuel;
-  p.appendChild(el('div','who', esc(w.name)+' — 유조차 운행 주간 '+(f.end ? '(끝나는 일요일: 야간 정상 근무)' : '(월~토 분모 제외)')));
+  p.appendChild(el('div','who', esc(w.name)+' — 유조차 운행 주간 (분모 제외'+(f.end ? ', 끝나는 일요일: 야간만 카운트)' : ')')));
   p.appendChild(el('p','smallnote', f.allowed.length
-    ? '당일은 '+(f.night?'야간 번초':'12:30~16:30')+' 중 1개 슬롯만 배정됩니다 (자동 편성, 카운트 제외).'+(f.end ? ' 야간은 일반 근무로 배정되며 카운트에 포함됩니다.' : '')+' 잠금 슬롯은 유조차 운행에 따른 열외입니다. 추가 열외 필요 시 슬롯을 직접 선택하십시오.'
+    ? '당일은 '+(f.night?'야간 번초':'12:30~16:30')+' 중 1개 슬롯만 배정됩니다 (자동 편성, 카운트 제외).'+(f.end ? ' 야간·다음날 밥교대는 일반 후보이며 야간 근무만 카운트됩니다. 다음날 밥교대로 뽑히면 오후 1칸은 배정되지 않습니다.' : '')+' 잠금 슬롯은 유조차 운행에 따른 열외입니다. 추가 열외 필요 시 슬롯을 직접 선택하십시오.'
     : '당일은 유조차 운행으로 CCTV 근무에서 전체 열외됩니다.'));
   if(f.allowed.length){
     const u=el('div','units');
@@ -2421,8 +2421,8 @@ function exPanelFuel(w, p, redraw){
   d.appendChild(u1); d.appendChild(u2);
   d.addEventListener('toggle',()=>{ genEx.detail=d.open; });
   p.appendChild(d);
-  const lab=el('label','chk'), cb=el('input'); cb.type='checkbox'; cb.checked=!f.end; cb.disabled=true;
-  lab.appendChild(cb); lab.appendChild(el('span',null, f.end ? '통계 분모에 포함 (끝나는 일요일 — 야간 정상 근무)' : '통계 분모(근무표 수)에서 제외 (유조차 운행 월~토 고정)'));
+  const lab=el('label','chk'), cb=el('input'); cb.type='checkbox'; cb.checked=true; cb.disabled=true;
+  lab.appendChild(cb); lab.appendChild(el('span',null, f.end ? '통계 분모(근무표 수)에서 제외 (끝나는 일요일 — 야간 근무만 분자에 포함)' : '통계 분모(근무표 수)에서 제외 (유조차 운행 주간 고정)'));
   p.appendChild(lab);
   return p;
 }
@@ -3789,11 +3789,11 @@ function pbDayInfo(p, ds){
   if(p.kind==='fuelsub') return {word:'유조차', cls:'cw-fuel', label:'유조차 (부)', cond:'종일 열외 · 당직/상황병 편성 시 정상 투입'};
   if(p.kind==='fueltruck'){
     const s=DB.schedules[ds], al=fuelAllowedOn(ds, s ? s.workHoliday : undefined);   // 표가 있으면 그 표의 직장 휴무일 기준
-    const end=fuelEndWid(ds)===p.wid;   // 끝나는 일요일: 야간은 정상 근무
+    const end=fuelEndWid(ds)===p.wid;   // 끝나는 일요일: 야간은 일반 근무(야간만 카운트)
     const cond = al.night ? '야간 번초 1개만 가능(카운트 제외), 나머지 열외'
-               : al.day.length ? al.day[0]+'~'+al.day[al.day.length-1]+' 중 1칸만 가능(카운트 제외), '+(end ? '야간 정상 근무' : '나머지 열외')
+               : al.day.length ? al.day[0]+'~'+al.day[al.day.length-1]+' 중 1칸만 가능(카운트 제외), '+(end ? '야간 일반 근무(야간만 카운트)' : '나머지 열외')
                : '종일 열외';
-    return {word:'유조차', cls:'cw-fuel', label:'유조차 (정)', cond: end ? cond : cond+' (분모 제외)'};
+    return {word:'유조차', cls:'cw-fuel', label:'유조차 (정)', cond:cond+' (분모 제외)'};
   }
   if(p.kind==='duty') return {word:'당직예약', cls:'cw-duty', label:'당직 예약', cond:'당직 지정'};
   if(p.kind==='outing') return {word:'외출', cls:'cw-sit', label:'평일외출', cond:'외출 '+outingTime(ds)};
@@ -4137,7 +4137,7 @@ function renderPrebookForm(){
   $('#pbEndField').style.display = (kind==='duty'||kind==='situation'||kind==='fueltruck'||kind==='outing') ? 'none' : '';
   if(!$('#pbStart').value) $('#pbStart').value=todayStr();
   const st=$('#pbKindNote');
-  if(kind==='fueltruck') st.innerHTML='<div class="hint">유조차 운전병: 선택 일자가 포함된 주(월~일)로 등록되며, 전 주 일요일 야간부터 그 주 일요일 주간까지 CCTV 근무에서 열외됩니다. 금 야간·토/일 오후 1칸 부분근무는 카운트에서 제외되고, 끝나는 일요일 야간은 정상 근무(카운트 포함)입니다. 단, 당직/상황병 편성 일자는 부 운전병이 유조차를 운행하므로 해당 역할 근무는 정상 투입됩니다.</div>';
+  if(kind==='fueltruck') st.innerHTML='<div class="hint">유조차 운전병: 선택 일자가 포함된 주(월~일)로 등록되며, 전 주 일요일 야간부터 그 주 일요일 주간까지 CCTV 근무에서 열외됩니다. 금 야간·토/일 오후 1칸 부분근무는 카운트에서 제외되고(분모도 제외), 끝나는 일요일은 야간 근무만 카운트됩니다. 단, 당직/상황병 편성 일자는 부 운전병이 유조차를 운행하므로 해당 역할 근무는 정상 투입됩니다.</div>';
   else if(kind==='fuelsub') st.innerHTML='<div class="hint">유조차 대체(부 운전병): 정 운전병의 당직 편성 등으로 운행 불가 시 지정하십시오. 지정 기간 동안 CCTV 근무에서 전체 열외됩니다.</div>';
   else if(kind==='vacation') st.innerHTML='<div class="hint">휴가 복귀일(최종일)은 주간만 열외되며, 당일 야간 번초부터 근무 투입 대상입니다.</div>';
   else if(kind==='outing') st.innerHTML='<div class="hint">평일외출: 월~목 17:30~21:00, 금 16:00~21:30. 전날 표의 다음날 밥교대·배식조와 당일 표의 외출 시간 칸에서 제외되며, 생성 탭 \'다음날 외출\'·\'당일 외출\'에 자동 체크됩니다.</div>';

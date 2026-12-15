@@ -948,7 +948,7 @@ test('유조차 운전병: 월~목 완전 열외, 금 야간 1번초·토/일 12
 
     const day = daySlotsOf(s2, fuel.id);
     const night = E.NIGHT_BUNCHO.filter(b => s2.night[b.id] === fuel.id).map(b => b.id);
-    seen[E.dow(ds)] = { day, night };
+    seen[E.dow(ds)] = { day, night, nextMeal: s2.nextMealId === fuel.id };
 
     // 밥교대·순찰은 어느 날이든 계속 제외
     assert.notEqual(s2.mealId, fuel.id, ds + ' 유조차 운전병이 밥교대 배정됨');
@@ -970,25 +970,29 @@ test('유조차 운전병: 월~목 완전 열외, 금 야간 1번초·토/일 12
     assert.equal(seen[5].night.length, 1, '금요일 야간 번초가 정확히 1개가 아님');
   }
   // 토·일: 12:30 이후 주간 정확히 1칸. 토요일은 야간 0 (일요일 야간은 일반 후보라 0 또는 1)
+  // (끝나는 일요일에 다음날 밥교대로 뽑혔으면 오후 1칸은 없다)
   [6, 0].forEach(wd => {
     if (!seen[wd]) return;
+    if (seen[wd].nextMeal) { assert.deepEqual(seen[wd].day, [], 'wd' + wd + ' 다음날 밥교대인데 오후 1칸 배정됨'); return; }
     assert.equal(seen[wd].day.length, 1, 'wd' + wd + ' 주간이 정확히 1칸이 아님');
     assert.ok(E.FUEL_DAY_SLOTS.includes(seen[wd].day[0]), 'wd' + wd + ' 12:30 이전 칸(' + seen[wd].day[0] + ')에 배정됨');
   });
   if (seen[6]) assert.deepEqual(seen[6].night, [], '토요일 유조차 운전병이 야간 배정됨');
 
-  // 월~토는 분모 제외, 부분근무(금 야간·토/일 오후 1칸)는 분자에서도 제외.
-  // 끝나는 일요일은 주간만 열외라 분모에 잡히고, 그날 야간만 카운트된다.
+  // 끝나는 일요일까지 분모 제외, 부분근무(금 야간·토/일 오후 1칸)는 분자에서도 제외.
+  // 끝나는 일요일은 야간만 분자에 들어간다(다음날 밥교대 17:30 등은 제외).
   const st = E.buildStats(null);
-  assert.equal(st[fuel.id].denom, 1, '분모에는 끝나는 일요일 하루만 잡혀야');
+  assert.equal(st[fuel.id].denom, 0, '끝나는 일요일까지 분모에서 빠져야');
+  assert.equal(st[fuel.id].nightDen, 0, '끝나는 일요일 야간이 분모에 잡힘');
   const sunNight = seen[0] ? seen[0].night.length : 0;
+  assert.equal(counted, sunNight * E.NIGHT_HOURS, '끝나는 일요일 야간 외 근무시간이 잡힘');
   assert.equal(st[fuel.id].hours, counted, '유조차 부분근무가 근무시간에 잡힘');
   assert.equal(st[fuel.id].nightNum, sunNight, '금요일 유조차 야간이 야간 횟수에 잡힘');
   assert.equal(E.DAY_SLOTS.reduce((a, sl) => a + st[fuel.id].slotNum[sl], 0), 0, '토·일 유조차 주간칸이 시간대 횟수에 잡힘');
   assert.ok(Object.keys(seen).some(wd => seen[wd].day.length || seen[wd].night.length), '유조차 부분근무가 한 번도 안 잡힘');
 });
 
-test('유조차 운전병: 전 주 일요일 야간부터 열외, 끝나는 일요일 야간은 근무·카운트 포함, 2주 연속이면 가운데 일요일 야간 열외', () => {
+test('유조차 운전병: 전 주 일요일 야간부터 열외, 끝나는 일요일 야간만 분자에 포함(분모 제외), 2주 연속이면 가운데 일요일 야간 열외', () => {
   const ws = roster(14);
   const a = ws[0], b = ws[1];
   E.setDB(freshDB({ workers: ws }));
@@ -1021,7 +1025,7 @@ test('유조차 운전병: 전 주 일요일 야간부터 열외, 끝나는 일�
   if (noRole(end, b.id)) assert.ok(end.nightEx.includes(b.id) && !end.bothEx.includes(b.id), 'B 시작 전날 일요일이 야간 열외가 아님');
   const s = E.generateDay(end);
   const fuelDay = daySlotsOf(s, a.id);
-  if (noRole(end, a.id)) assert.equal(fuelDay.length, 1, 'A 끝나는 일요일 오후 1칸이 아님');
+  if (noRole(end, a.id)) assert.equal(fuelDay.length, s.nextMealId === a.id ? 0 : 1, 'A 끝나는 일요일 오후 칸 수가 틀림');
   // A를 그날 야간에 넣어도 위반이 아니고, 그 야간은 카운트된다(오후 1칸은 제외)
   const nb = E.NIGHT_BUNCHO.find(x => s.night[x.id] !== b.id).id;
   Object.keys(s.night).forEach(k => { if (s.night[k] === a.id) s.night[k] = null; });
@@ -1031,10 +1035,39 @@ test('유조차 운전병: 전 주 일요일 야간부터 열외, 끝나는 일�
     db.schedules['2026-06-28'] = s; E.invalidateStats();
     const st = E.buildStats(null)[a.id];
     assert.equal(st.nightNum, 1, '끝나는 일요일 야간이 카운트에 안 잡힘');
-    assert.equal(st.hours, E.schedHoursByWorker(s)[a.id], '끝나는 일요일 근무시간 불일치');
+    assert.equal(st.hours, E.NIGHT_HOURS, '끝나는 일요일은 야간 2h만 잡혀야');
+    assert.equal(E.schedHoursByWorker(s)[a.id], E.NIGHT_HOURS, '표 한 장 근무시간도 야간만');
     assert.equal(E.DAY_SLOTS.reduce((x, sl) => x + st.slotNum[sl], 0), 0, '끝나는 일요일 오후 1칸이 카운트됨');
-    assert.equal(st.denom, 1, '끝나는 일요일은 분모에 잡혀야');
+    assert.equal(st.denom, 0, '끝나는 일요일이 분모에 잡힘');
+    assert.equal(st.nightDen, 0, '끝나는 일요일 야간 분모가 잡힘');
   }
+});
+
+test('유조차 운전병: 끝나는 일요일에 다음날 밥교대로 뽑히면 오후 1칸은 배정하지 않는다', () => {
+  const ws = roster(14);
+  const a = ws[0];
+  E.setDB(freshDB({ workers: ws }));
+  E.getDB().prebook.push(E.normPrebook({ kind: 'fueltruck', wid: a.id, start: '2026-06-15' }));
+  E.invalidateStats();
+  // 자동이어도 다음날 밥교대 후보에 든다 (주간 열외는 다음날 밥교대 결격이 아님)
+  const auto = E.autoInputFor('2026-06-21');
+  assert.ok(auto.dayEx.includes(a.id));
+  const inp = E.autoInputFor('2026-06-21');
+  inp.nextMealId = a.id;
+  const s = E.generateDay(inp);
+  assert.equal(s.nextMealId, a.id);
+  assert.equal(s.fixed['17:30'], a.id, '다음날 밥교대 17:30 고정이 아님');
+  assert.deepEqual(E.DAY_SLOTS.filter(sl => s.assign[sl] === a.id), [], '다음날 밥교대인데 오후 1칸이 배정됨');
+  E.getDB().schedules['2026-06-21'] = s; E.invalidateStats();
+  const st = E.buildStats(null)[a.id];
+  const nights = E.NIGHT_BUNCHO.filter(b => s.night[b.id] === a.id).length;
+  assert.equal(st.denom, 0, '분모에 잡힘');
+  assert.equal(st.hours, nights * E.NIGHT_HOURS, '17:30 고정 시간이 분자에 잡힘');
+  // 밥교대가 아니면 오후 1칸은 그대로
+  const inp2 = E.autoInputFor('2026-06-21');
+  inp2.nextMealId = ws[3].id;
+  const s2 = E.generateDay(inp2);
+  assert.equal(E.FUEL_DAY_SLOTS.filter(sl => s2.assign[sl] === a.id).length, 1, '밥교대가 아닌데 오후 1칸이 없음');
 });
 
 test('유조차 부분근무도 사용자가 지정한 시간대 열외는 지킨다 (전체 열외 예외와 구분)', () => {
@@ -1052,6 +1085,7 @@ test('유조차 부분근무도 사용자가 지정한 시간대 열외는 지�
   // 일부만 열외(12:30·13:30) → 나머지 오후 칸 중 하나에만
   const sun = E.autoInputFor('2026-06-21');
   sun.slotEx = { [fuel.id]: ['12:30', '13:30'] };
+  sun.nextMealId = ws[3].id;   // 다음날 밥교대로 뽑히면 오후 칸이 없으므로 다른 사람으로 고정
   const s2 = E.generateDay(sun);
   const got = daySlotsOf(s2, fuel.id);
   assert.equal(got.length, 1);
